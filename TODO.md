@@ -2,7 +2,7 @@
 
 Prioritized, evidence-backed defects found in this tree. Each item lists location, why it matters, and the fix.
 `[UNVERIFIED]` marks claims inferred from code that were not reproduced.
-Status 2026-12-27: all 81 items resolved (`[x]`): the 68 code-review items, the 10 MUI theme/template migration items, and the 3 localization items. Open-item file references were refreshed against the current tree; resolved items retain their original evidence notes unless a 2026 resolution note is present.
+Status 2026-12-27: all 84 items resolved (`[x]`): the 68 code-review items, the 10 MUI theme/template migration items, the 3 localization items, and the 3 UI polish/Docker publishing items. Open-item file references were refreshed against the current tree; resolved items retain their original evidence notes unless a 2026 resolution note is present.
 
 ## MUI theme & templates (completed 2026-12-27)
 
@@ -66,34 +66,58 @@ References:
 
 ### MUI rollout verification (2026-12-27)
 
-- `npm --prefix internal/web run check`, `npm --prefix internal/web run build`, and `npm --prefix internal/web test` — pass (15 tests at MUI rollout; 21 after localization).
+- `npm --prefix internal/web run check`, `npm --prefix internal/web run build`, and `npm --prefix internal/web run test` — pass (15 tests at MUI rollout; 21 after localization; 24 after UI polish).
 - `go test ./...`, `go test -race ./internal/core ./internal/db ./internal/web`, `CGO_ENABLED=0 go build ./...`, `CGO_ENABLED=0 go test ./...`, `mise run build`, `mise run test`, `mise run check`, and `mise tasks validate` — pass.
 - Docker image `exatorrent:test2` rebuilt; container smoke: `/` 200, admin login 200, `theme-boot.js` 200, missing asset 404, CSP header preserved.
-- Browser smoke: login, dashboard, desktop sidebar, mobile drawer, light/dark persistence after reload, add torrent and automatic dashboard refresh, torrent list/detail, file audio playback, tokenized download (HTTP 206), notifications, settings (including Engine Settings textarea), users, stats, and about; no console errors or horizontal overflow.
+- Browser smoke: login, dashboard, desktop sidebar, mobile drawer, light/dark persistence after reload, add torrent and automatic dashboard refresh, torrent list/detail, file audio playback, tokenized download (HTTP 206), notifications, settings (including Engine Settings), users, stats, and about; no console errors or horizontal overflow.
 
 ## Localization (completed 2026-12-27)
 
 - [x] **Add persistent English/Indonesian localization with MUI locale integration** — `internal/web/src/i18n/`, `internal/web/src/theme/AppTheme.tsx`, `internal/web/src/theme-boot.js`
   Provide a typed language store (`en`/`id`), an English-source/Indonesian dictionary, interpolation, locale-aware number/date formatting, `localStorage` persistence, `document.documentElement.lang`, and the MUI `idID`/`enUS` theme locales.
   Acceptance: the selected language survives reloads, updates `lang`, and switches MUI built-in locale text; all `t()` keys resolve.
-  Resolved: `idTranslations` contains 266+ used keys (script check: 0 missing at final verification), `formatNumber`/`formatDate` use `id-ID`/`en-US`, and `AppTheme` passes `idID`/`enUS` to `createTheme`. Language preference is stored as `exa-language`.
+  Resolved: `idTranslations` contains 367 entries with 308 used keys (script check: 0 missing and 0 duplicate at final verification), `formatNumber`/`formatDate` use `id-ID`/`en-US`, and `AppTheme` passes `idID`/`enUS` to `createTheme`. Language preference is stored as `exa-language`.
 
 - [x] **Add a language icon beside the dark/light toggle and localize all pages** — `internal/web/src/components/LanguageIconDropdown.tsx`, `AppShell.tsx`, `pages/*.tsx`, `components/*.tsx`
   Add a translation icon/dropdown immediately next to the color-mode control in the desktop header, mobile app bar, and sign-in page. Localize navigation, forms, tooltips, aria labels, dialogs, toasts, loading/empty states, and common server notifications.
   Acceptance: the language icon is adjacent to the dark/light icon; switching re-renders the current page; protocol/ack strings remain untranslated for wait predicates.
-  Resolved: `LanguageIconDropdown` uses `TranslateRoundedIcon` and offers English/Bahasa Indonesia. Browser checks confirmed it sits directly left of the color-mode button on sign-in and the dashboard header; sidebar, dashboard, settings (including Engine Settings textarea), and other pages switch labels while ACK predicates still use their original English protocol strings.
+  Resolved: `LanguageIconDropdown` uses `TranslateRoundedIcon` and offers English/Bahasa Indonesia. Browser checks confirmed it sits directly left of the color-mode button on sign-in and the dashboard header; sidebar, dashboard, settings (including the Engine Settings form), and other pages switch labels while ACK predicates still use their original English protocol strings.
 
 - [x] **Add localization tests and documentation** — `internal/web/src/i18n/i18n.test.ts`, `components/LanguageIconDropdown.test.tsx`, `theme/theme.test.tsx`, `README.md`, `docs/features.md`, `docs/build.md`
   Cover translation/interpolation, server-message translation, locale formatting, persistence/document language, the language dropdown, and MUI locale switching; document the feature.
   Acceptance: `npm test`, `npm run check`, and `npm run build` pass; browser smoke confirms persistence and adjacent placement.
-  Resolved: 21 Vitest tests pass (including 5 localization/MUI-locale tests); browser verification confirmed default Indonesian from the browser locale, switching to English and back, reload persistence, `html lang`, and translated UI without console errors.
+  Resolved: 24 Vitest tests pass (including 6 localization/MUI-locale tests and 3 EngineSettingsForm tests); browser verification confirmed default Indonesian from the browser locale, switching to English and back, reload persistence, `html lang`, and translated UI without console errors.
 
 ### Localization verification (2026-12-27)
 
-- `npm --prefix internal/web run check`, `npm --prefix internal/web run build`, and `npm --prefix internal/web test` — pass (21 tests).
-- Translation-key scan — 266 used keys, 313 dictionary entries, 0 missing, 0 duplicate keys.
+- `npm --prefix internal/web run check`, `npm --prefix internal/web run build`, and `npm --prefix internal/web run test` — pass (24 tests).
+- Translation-key scan — 308 used keys, 367 dictionary entries, 0 missing, 0 duplicate keys.
 - Browser smoke — sign-in and app header show the language icon immediately left of the color-mode icon; English ↔ Indonesia updates labels and `document.title`/`html lang`; choice persists after reload; MUI theme locale test confirms `idID` pagination text and English fallback.
 - Docker image `exatorrent:test2` (70.7 MB) rebuilt; container smoke returned 200 for root/login, `theme-boot.js` loaded, and the embedded bundle contains both Indonesian (`Dasbor`) and English (`Dashboard`) strings.
+
+## UI polish & Docker publishing (completed 2026-12-27)
+
+- [x] **Replace the Engine Settings JSON textarea with a structured form** — `internal/web/src/components/EngineSettingsForm.tsx`, `pages/Settings.tsx`, `partials/core.ts`, `i18n/translations.ts`
+  Render every runtime `EngConfig` field as a proper control: switches for booleans, number fields for intervals/ratio, text fields for cache/webhook URLs, and a dynamic list for tracker URLs. Validate positive intervals, non-negative seed ratio, and HTTP(S) URLs, serialize to base64 JSON, send `updateconfig`, and wait for its acknowledgement.
+  Acceptance: no `<textarea>` remains; all 13 fields are editable; invalid values show inline errors; successful update shows confirmation.
+  Resolved: `EngineSettingsForm` uses MUI switches/TextFields/IconButtons, a typed `TorcSettings` interface matching backend JSON keys, and three Vitest tests (structure, validation, successful base64 submit). Browser verification found 0 textarea elements, 7 switches, localized labels, and no horizontal overflow.
+
+- [x] **Polish the dashboard sidebar grouping and hierarchy** — `internal/web/src/components/AppShell.tsx`
+  Group navigation into Navigasi, Admin, and Lainnya sections; place Users/Stats under Admin with a dedicated admin-mode card; turn the brand header into a clean button and wrap the account area in a subtle card; preserve active-route highlighting, notifications badge, and mobile drawer.
+  Acceptance: sidebar is visibly grouped, fits without horizontal overflow, and every primary route remains one click away on desktop and mobile.
+  Resolved: sidebar uses a 264 px drawer with overline section headings, active-route `aria-current`, an outlined admin-mode card, and a rounded account footer. Browser verification showed headings `Navigasi`, `Admin`, `Lainnya`, all routes, and no page overflow.
+
+- [x] **Add GitHub Actions to build and push the Docker image to GHCR** — `.github/workflows/docker.yml`, `docs/docker.md`, `docs/config.md`
+  Trigger on pushes to the default `tigefa4u` branch, `v*` tags, and `workflow_dispatch`; build multi-architecture `linux/amd64,linux/arm64`; publish to `ghcr.io/tigefa4u/exatorrent` with `latest` (tags/default branch), branch/tag name, and `sha-<short>` tags using `docker/metadata-action`; pin every action by commit SHA and keep GHCR package-write permission.
+  Acceptance: workflow YAML passes a GitHub Actions linter; tags and multi-arch build are correct; local Docker build/smoke still passes and the workflow is ready to run on the next push.
+  Resolved: workflow rewritten with `contents: read`/`packages: write`, concurrency cancellation, QEMU, Buildx, GHCR login, metadata action `v6.2.0` pinned to a commit SHA, and image labels. `actionlint` v1.7.12 passes. Remote run is pending until the changes are committed and pushed.
+
+### UI polish & Docker workflow verification (2026-12-27)
+
+- `npm --prefix internal/web run check`, `npm --prefix internal/web run build`, and `npm --prefix internal/web run test` — pass (24 tests).
+- Browser smoke — Engine Settings has 0 `<textarea>` elements, 7 switches, numeric/text fields, tracker URL list, and localized labels; sidebar headings are `Navigasi`, `Admin`, `Lainnya`; no console errors or horizontal overflow.
+- `go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/docker.yml` — pass; YAML parses successfully.
+- Local Docker build and container smoke are re-run for the final UI; the new GHCR workflow will execute after commit and push.
 
 ## P0 — security / crash
 

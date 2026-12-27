@@ -90,17 +90,19 @@ export interface Userrepr {
 }
 
 export interface TorcSettings {
-  TUploadRateLimiter: number;
-  TDownloadRateLimiter: number;
-  DisableLocalCache: boolean;
-  OnlineCacheURL: string;
-  TrackerRefresh: number;
-  TrackerListURLs: string[];
-  DisAllowTrackersUser: boolean;
-  DisAllowTrackersCache: boolean;
-  GlobalSeedRatio: number;
-  SRRefresh: number;
-  DontRemoveCacheInfo: boolean;
+  disableonlinecache: boolean;
+  onlinecacheurl: string;
+  trackerrefreshinterval: number;
+  trackerlisturls: string[];
+  disallowtrackersforuser: boolean;
+  disallowtrackersforcache: boolean;
+  globalseedratio: number;
+  seedratiocheckinterval: number;
+  dontremovecacheinfo: boolean;
+  lockbydefault: boolean;
+  listencompletion: boolean;
+  hookposturl: string;
+  notifyoncomplete: boolean;
 }
 
 export interface DiskStats {
@@ -833,12 +835,7 @@ export let RequestAndWait = (payload: any, predicate: (msg: RespObject) => boole
 };
 
 export let WaitForTorrentAction = (infohash: string, successMessage: string, timeoutMs: number = RESPONSE_TIMEOUT): Promise<RespObject> => {
-  return WaitForResponse(
-    (msg) =>
-      msg.infohash === infohash &&
-      ((msg.type === 'resp' && msg.state === 'success' && msg.message === successMessage) || ((msg.type === 'resp' || msg.type === 'nfn') && msg.state === 'error')),
-    timeoutMs
-  );
+  return WaitForResponse((msg) => msg.infohash === infohash && ((msg.type === 'resp' && msg.state === 'success' && msg.message === successMessage) || ((msg.type === 'resp' || msg.type === 'nfn') && msg.state === 'error')), timeoutMs);
 };
 
 export let safeNumber = (value: number | null | undefined): number => {
@@ -873,12 +870,7 @@ export let encodePathSegments = (filepath: string): string => {
     .join('/');
 };
 
-export let apiFileUrl = (
-  kind: 'torrent' | 'stream',
-  infohash: string,
-  filepath: string,
-  options: { dl?: string; token?: string } = {}
-): string => {
+export let apiFileUrl = (kind: 'torrent' | 'stream', infohash: string, filepath: string, options: { dl?: string; token?: string } = {}): string => {
   let url = `/api/${kind}/${encodeURIComponent(infohash)}/${encodePathSegments(filepath ?? '')}`;
   const params = new URLSearchParams();
   if (options.dl !== undefined) {

@@ -3,7 +3,7 @@
 
 ## Options that are configurable during Runtime
 
-There are options that can be configured during runtime and without restarting `exatorrent` . It can also be configured through Web Client (or API) . See [EngConfig](https://github.com/tigefa4u/exatorrent2/blob/main/internal/core/vars.go#L352)  for more details about the engconfig.
+There are options that can be configured during runtime and without restarting `exatorrent` . It can also be configured through Web Client (or API) . In the Web Client, Settings → Engine Settings exposes these fields as a structured form (cache, trackers, seed ratio, and completion hooks) instead of a raw JSON editor . See [EngConfig](https://github.com/tigefa4u/exatorrent2/blob/main/internal/core/vars.go#L352)  for more details about the engconfig.
 
 When exatorrent gets started, it checks whether `engconfig.json` is present in the config directory (a subdirectory of the main exatorrent directory) and applies it if it is valid. If the file exists but is invalid JSON, startup fails fast with an error. When you change configuration during runtime, the JSON file is updated. You can generate a sample `engconfig` by passing `-engc` while starting the program.
 

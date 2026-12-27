@@ -48,10 +48,8 @@ export const idTranslations: Record<string, string> = {
   'Loading torrents': 'Memuat torrent',
   'Loading torrents…': 'Memuat torrent…',
   'No Torrents': 'Tidak ada torrent',
-  'No Torrents yet. Add a magnet link, infohash, or .torrent file above.':
-    'Belum ada torrent. Tambahkan tautan magnet, infohash, atau file .torrent di atas.',
-  'No torrents yet. Add a magnet link, infohash, or .torrent file above.':
-    'Belum ada torrent. Tambahkan tautan magnet, infohash, atau file .torrent di atas.',
+  'No Torrents yet. Add a magnet link, infohash, or .torrent file above.': 'Belum ada torrent. Tambahkan tautan magnet, infohash, atau file .torrent di atas.',
+  'No torrents yet. Add a magnet link, infohash, or .torrent file above.': 'Belum ada torrent. Tambahkan tautan magnet, infohash, atau file .torrent di atas.',
   'No torrents': 'Tidak ada torrent',
 
   // Sign in / disconnect
@@ -70,8 +68,7 @@ export const idTranslations: Record<string, string> = {
   'Hide password': 'Sembunyikan kata sandi',
   'Unable to reach server': 'Tidak dapat menghubungi server',
   'Invalid server response': 'Respons server tidak valid',
-  'Too many authentication attempts. Try again later.':
-    'Terlalu banyak percobaan masuk. Coba lagi nanti.',
+  'Too many authentication attempts. Try again later.': 'Terlalu banyak percobaan masuk. Coba lagi nanti.',
   'Invalid username or password': 'Nama pengguna atau kata sandi salah',
   'This account is disabled': 'Akun ini dinonaktifkan',
   'Error Authenticating': 'Gagal melakukan autentikasi',
@@ -85,8 +82,7 @@ export const idTranslations: Record<string, string> = {
   'Overview of your torrents and downloads.': 'Ringkasan torrent dan unduhan Anda.',
   'All torrents': 'Semua torrent',
   'Add a torrent': 'Tambah torrent',
-  'Add a magnet link, infohash, or a .torrent file (maximum 5 MB).':
-    'Tambahkan tautan magnet, infohash, atau file .torrent (maksimal 5 MB).',
+  'Add a magnet link, infohash, or a .torrent file (maximum 5 MB).': 'Tambahkan tautan magnet, infohash, atau file .torrent (maksimal 5 MB).',
   'Torrent input type': 'Jenis input torrent',
   'Magnet / Infohash': 'Magnet / Infohash',
   'Torrent file': 'File torrent',
@@ -130,17 +126,14 @@ export const idTranslations: Record<string, string> = {
   'Could not remove torrent: {{error}}': 'Gagal menghapus torrent: {{error}}',
   'Could not delete torrent: {{error}}': 'Gagal menghapus permanen torrent: {{error}}',
   'Remove torrent': 'Hapus torrent',
-  'Remove this torrent from the client? Downloaded data is kept.':
-    'Hapus torrent ini dari klien? Data yang sudah diunduh tetap disimpan.',
+  'Remove this torrent from the client? Downloaded data is kept.': 'Hapus torrent ini dari klien? Data yang sudah diunduh tetap disimpan.',
   'Delete torrent': 'Hapus permanen torrent',
-  'Delete this torrent and all downloaded data? This cannot be undone.':
-    'Hapus permanen torrent ini beserta semua data yang sudah diunduh? Tindakan ini tidak dapat dibatalkan.',
+  'Delete this torrent and all downloaded data? This cannot be undone.': 'Hapus permanen torrent ini beserta semua data yang sudah diunduh? Tindakan ini tidak dapat dibatalkan.',
   Locked: 'Terkunci',
   Unlocked: 'Tidak terkunci',
 
   // Torrent list
-  'Manage your torrents and their download progress.':
-    'Kelola torrent dan progres unduhannya.',
+  'Manage your torrents and their download progress.': 'Kelola torrent dan progres unduhannya.',
   'Show torrents owned by every user.': 'Tampilkan torrent milik semua pengguna.',
   Enabled: 'Aktif',
 
@@ -160,15 +153,12 @@ export const idTranslations: Record<string, string> = {
   'Download {{name}} as tar': 'Unduh {{name}} sebagai tar',
   'Delete file': 'Hapus file',
   'Delete {{path}}': 'Hapus {{path}}',
-  'Delete "{{path}}" permanently? This cannot be undone.':
-    'Hapus permanen "{{path}}"? Tindakan ini tidak dapat dibatalkan.',
+  'Delete "{{path}}" permanently? This cannot be undone.': 'Hapus permanen "{{path}}"? Tindakan ini tidak dapat dibatalkan.',
   Abandon: 'Tinggalkan',
   'Abandon torrent': 'Tinggalkan torrent',
-  'Abandon this torrent? You will lose access to it.':
-    'Tinggalkan torrent ini? Anda akan kehilangan akses ke torrent ini.',
+  'Abandon this torrent? You will lose access to it.': 'Tinggalkan torrent ini? Anda akan kehilangan akses ke torrent ini.',
   'Remove user access': 'Hapus akses pengguna',
-  "Remove {{user}}'s access to this torrent?":
-    "Hapus akses {{user}} ke torrent ini?",
+  "Remove {{user}}'s access to this torrent?": 'Hapus akses {{user}} ke torrent ini?',
   'Users who Own this Torrent': 'Pengguna pemilik torrent ini',
   'Add Trackers (List)': 'Tambah tracker (daftar)',
   'Download Torrent File': 'Unduh file torrent',
@@ -178,8 +168,7 @@ export const idTranslations: Record<string, string> = {
   'Disallow Data Upload': 'Larang unggah data',
   'Allow Data Download': 'Izinkan unduh data',
   'Disallow Data Download': 'Larang unduh data',
-  'Error: Maximum Tracker File Size is 5MB':
-    'Kesalahan: Ukuran file tracker maksimal 5 MB',
+  'Error: Maximum Tracker File Size is 5MB': 'Kesalahan: Ukuran file tracker maksimal 5 MB',
   'Could not read the tracker file': 'Tidak dapat membaca file tracker',
   'Could not abandon torrent: {{error}}': 'Gagal meninggalkan torrent: {{error}}',
   'Could not delete file: {{error}}': 'Gagal menghapus file: {{error}}',
@@ -203,8 +192,7 @@ export const idTranslations: Record<string, string> = {
   'Piece Dirtied Bad': 'Piece buruk',
 
   // File page
-  "No file selected. Open a file from a torrent's Browse Files section.":
-    "Tidak ada file dipilih. Buka file dari bagian Jelajahi file pada torrent.",
+  "No file selected. Open a file from a torrent's Browse Files section.": 'Tidak ada file dipilih. Buka file dari bagian Jelajahi file pada torrent.',
   'Use Stream API': 'Gunakan Stream API',
   'Play in VLC': 'Putar di VLC',
   'Play in MPV': 'Putar di MPV',
@@ -216,8 +204,7 @@ export const idTranslations: Record<string, string> = {
   'New password': 'Kata sandi baru',
   'Enter New Password': 'Masukkan kata sandi baru',
   'Must be longer than 5 characters.': 'Harus lebih dari 5 karakter.',
-  'Size of New Password must be more than 5':
-    'Ukuran kata sandi baru harus lebih dari 5',
+  'Size of New Password must be more than 5': 'Ukuran kata sandi baru harus lebih dari 5',
   "Don't Start Torrents on Add": 'Jangan mulai torrent saat ditambahkan',
   'Disk Usage': 'Penggunaan disk',
   'Refresh disk usage': 'Muat ulang penggunaan disk',
@@ -226,34 +213,82 @@ export const idTranslations: Record<string, string> = {
   'Used: {{size}} ({{percent}} %)': 'Terpakai: {{size}} ({{percent}} %)',
   'Misc Settings': 'Pengaturan lain',
   'Refresh tracker count': 'Muat ulang jumlah tracker',
-  'Total Number of Trackers in TrackerDB: {{count}}':
-    'Jumlah tracker di TrackerDB: {{count}}',
+  'Total Number of Trackers in TrackerDB: {{count}}': 'Jumlah tracker di TrackerDB: {{count}}',
   'Delete All Trackers in TrackerDB': 'Hapus semua tracker di TrackerDB',
   'Refresh TrackerDB': 'Muat ulang TrackerDB',
   'Seed Ratio Check': 'Periksa rasio seed',
-  'Delete these many trackers from TrackerDB':
-    'Jumlah tracker yang dihapus dari TrackerDB',
+  'Delete these many trackers from TrackerDB': 'Jumlah tracker yang dihapus dari TrackerDB',
   'Delete Trackers': 'Hapus tracker',
-  'Stop Torrents on Reaching this Seedratio':
-    'Hentikan torrent saat mencapai rasio seed ini',
+  'Stop Torrents on Reaching this Seedratio': 'Hentikan torrent saat mencapai rasio seed ini',
   'Stop Torrents': 'Hentikan torrent',
   'Delete all trackers': 'Hapus semua tracker',
   'Delete trackers': 'Hapus tracker',
-  'Delete all trackers from TrackerDB? This cannot be undone.':
-    'Hapus semua tracker dari TrackerDB? Tindakan ini tidak dapat dibatalkan.',
-  'Delete {{count}} trackers from TrackerDB? This cannot be undone.':
-    'Hapus {{count}} tracker dari TrackerDB? Tindakan ini tidak dapat dibatalkan.',
+  'Delete all trackers from TrackerDB? This cannot be undone.': 'Hapus semua tracker dari TrackerDB? Tindakan ini tidak dapat dibatalkan.',
+  'Delete {{count}} trackers from TrackerDB? This cannot be undone.': 'Hapus {{count}} tracker dari TrackerDB? Tindakan ini tidak dapat dibatalkan.',
   'Engine Settings': 'Pengaturan mesin',
   'Refresh engine settings': 'Muat ulang pengaturan mesin',
+  'Edit the fields below, then click Update.': 'Edit kolom di bawah, lalu klik Perbarui.',
+  'Cache and metadata': 'Cache dan metadata',
+  'Disable local cache': 'Nonaktifkan cache lokal',
+  'Do not read from or write to the local torrent metadata cache.': 'Jangan membaca atau menulis cache metadata torrent lokal.',
+  'Keep cache after delete': 'Simpan cache setelah penghapusan',
+  'Keep the local .torrent cache when a torrent is deleted.': 'Simpan cache .torrent lokal saat torrent dihapus.',
+  'Online cache URL': 'URL cache online',
+  'Template URL using %s for the infohash. Leave empty to disable.': 'URL templat dengan %s untuk infohash. Kosongkan untuk menonaktifkan.',
+  'Tracker settings': 'Pengaturan tracker',
+  'Tracker refresh interval (minutes)': 'Interval muat ulang tracker (menit)',
+  'How often tracker lists are refreshed. Must be greater than 0.': 'Seberapa sering daftar tracker dimuat ulang. Harus lebih dari 0.',
+  'Disallow user trackers': 'Larang tracker dari pengguna',
+  'Remove trackers added by users and block adding new trackers.': 'Hapus tracker yang ditambahkan pengguna dan larang penambahan tracker baru.',
+  'Disallow cached trackers': 'Larang tracker dari cache',
+  'Remove trackers from metadata fetched from online or local cache.': 'Hapus tracker dari metadata yang diambil dari cache online atau lokal.',
+  'Tracker list URLs': 'URL daftar tracker',
+  'HTTP(S) URLs to fetch tracker lists from.': 'URL HTTP(S) untuk mengambil daftar tracker.',
+  'Add tracker URL': 'Tambah URL tracker',
+  'No tracker list URLs configured.': 'Belum ada URL daftar tracker.',
+  'Tracker list URL {{index}}': 'URL daftar tracker {{index}}',
+  'Remove tracker URL {{index}}': 'Hapus URL tracker {{index}}',
+  'Seed ratio and completion': 'Rasio seed dan penyelesaian',
+  'Global seed ratio': 'Rasio seed global',
+  'Stop torrents when they reach this ratio. Use 0 to disable.': 'Hentikan torrent saat mencapai rasio ini. Gunakan 0 untuk menonaktifkan.',
+  'Seed ratio check interval (minutes)': 'Interval pemeriksaan rasio seed (menit)',
+  'How often torrents are checked for the global seed ratio. Must be greater than 0.': 'Seberapa sering torrent diperiksa terhadap rasio seed global. Harus lebih dari 0.',
+  'Lock new torrents by default': 'Kunci torrent baru secara default',
+  'Require authentication to stream newly added torrents.': 'Wajibkan autentikasi untuk streaming torrent yang baru ditambahkan.',
+  'Watch completion events': 'Pantau peristiwa selesai',
+  'Enable completion notifications and webhook actions.': 'Aktifkan notifikasi penyelesaian dan aksi webhook.',
+  'Notify on completion': 'Beri tahu saat selesai',
+  'Send a notification when a torrent completes.': 'Kirim notifikasi saat torrent selesai.',
+  'Completion webhook URL': 'URL webhook penyelesaian',
+  'HTTP(S) endpoint called when a torrent completes. Leave empty to disable.': 'Endpoint HTTP(S) yang dipanggil saat torrent selesai. Kosongkan untuk menonaktifkan.',
+  'Loading engine settings…': 'Memuat pengaturan mesin…',
+  'Enter a positive whole number.': 'Masukkan bilangan bulat positif.',
+  'Enter zero or a positive number.': 'Masukkan nol atau angka positif.',
+  'Enter a valid online cache URL.': 'Masukkan URL cache online yang valid.',
+  'Enter a valid webhook URL.': 'Masukkan URL webhook yang valid.',
+  'Enter valid HTTP(S) URLs.': 'Masukkan URL HTTP(S) yang valid.',
+  'Could not save engine settings': 'Tidak dapat menyimpan pengaturan mesin',
+  'Could not save engine settings: {{error}}': 'Gagal menyimpan pengaturan mesin: {{error}}',
+  'Engine settings saved.': 'Pengaturan mesin disimpan.',
+  'Saving…': 'Menyimpan…',
+  'Changes take effect immediately.': 'Perubahan berlaku segera.',
+  'New Torrent Config File has been set successfully': 'File konfigurasi torrent baru berhasil disimpan',
+  'empty config file': 'File konfigurasi kosong',
+  'error decoding config file': 'Gagal mendekode file konfigurasi',
+  'error writing config file': 'Gagal menulis file konfigurasi',
+  'trackerrefreshinterval must be greater than 0': 'trackerrefreshinterval harus lebih dari 0',
+  'seedratiocheckinterval must be greater than 0': 'seedratiocheckinterval harus lebih dari 0',
+  'globalseedratio must not be negative': 'globalseedratio tidak boleh negatif',
   'Engine configuration (JSON)': 'Konfigurasi mesin (JSON)',
-  'Edit the JSON configuration, then click Update.':
-    'Edit konfigurasi JSON, lalu klik Perbarui.',
+  'Edit the JSON configuration, then click Update.': 'Edit konfigurasi JSON, lalu klik Perbarui.',
   'Empty Config!': 'Konfigurasi kosong!',
   'Could not update password': 'Tidak dapat memperbarui kata sandi',
   'Could not update password: {{error}}': 'Gagal memperbarui kata sandi: {{error}}',
   'Could not delete trackers: {{error}}': 'Gagal menghapus tracker: {{error}}',
   'Could not update config: {{error}}': 'Gagal memperbarui konfigurasi: {{error}}',
   'About exatorrent': 'Tentang exatorrent',
+  More: 'Lainnya',
+  "Manage all users' torrents": 'Kelola torrent semua pengguna',
   Admin: 'Admin',
   'User type': 'Tipe pengguna',
   User: 'Pengguna',
@@ -277,8 +312,7 @@ export const idTranslations: Record<string, string> = {
   'Remove user {{username}}': 'Hapus pengguna {{username}}',
   'Revoke token': 'Cabut token',
   'Created at {{time}}': 'Dibuat pada {{time}}',
-  'Remove user "{{username}}"? This cannot be undone.':
-    'Hapus pengguna "{{username}}"? Tindakan ini tidak dapat dibatalkan.',
+  'Remove user "{{username}}"? This cannot be undone.': 'Hapus pengguna "{{username}}"? Tindakan ini tidak dapat dibatalkan.',
   'Same Usertype Selected': 'Tipe pengguna yang dipilih sama',
   'Could not remove user: {{error}}': 'Gagal menghapus pengguna: {{error}}',
   'User: {{username}}': 'Pengguna: {{username}}',
@@ -312,8 +346,7 @@ export const idTranslations: Record<string, string> = {
 
   // Notifications / about / server states
   'No Notifications': 'Tidak ada notifikasi',
-  'Server responses and notifications will appear here.':
-    'Respons server dan notifikasi akan muncul di sini.',
+  'Server responses and notifications will appear here.': 'Respons server dan notifikasi akan muncul di sini.',
   'Clear All': 'Hapus semua',
   'exatorrent is torrent client': 'exatorrent adalah klien torrent',
   'License: GPLv3': 'Lisensi: GPLv3',
@@ -343,16 +376,11 @@ export const idTranslations: Record<string, string> = {
   'Password updated': 'Kata sandi diperbarui',
   'Deleted All Trackers from TrackerDB': 'Semua tracker di TrackerDB dihapus',
   'Error adding Torrent Spec': 'Gagal menambahkan spesifikasi torrent',
-  "Torrent couldn't be Started Because Metainfo is not yet loaded":
-    'Torrent belum dapat dijalankan karena metainfo belum dimuat',
-  'Only torrent owner can remove this torrent':
-    'Hanya pemilik torrent yang dapat menghapus torrent ini',
-  'Only torrent owner can start this torrent':
-    'Hanya pemilik torrent yang dapat memulai torrent ini',
-  'Only torrent owner can stop this torrent':
-    'Hanya pemilik torrent yang dapat menghentikan torrent ini',
-  'Only torrent owner can delete this torrent':
-    'Hanya pemilik torrent yang dapat menghapus permanen torrent ini',
+  "Torrent couldn't be Started Because Metainfo is not yet loaded": 'Torrent belum dapat dijalankan karena metainfo belum dimuat',
+  'Only torrent owner can remove this torrent': 'Hanya pemilik torrent yang dapat menghapus torrent ini',
+  'Only torrent owner can start this torrent': 'Hanya pemilik torrent yang dapat memulai torrent ini',
+  'Only torrent owner can stop this torrent': 'Hanya pemilik torrent yang dapat menghentikan torrent ini',
+  'Only torrent owner can delete this torrent': 'Hanya pemilik torrent yang dapat menghapus permanen torrent ini',
   'incorrect torrent spec': 'Spesifikasi torrent salah',
   'incorrect Infohash': 'Infohash salah',
   'incorrect credentials': 'Kredensial salah',
@@ -361,8 +389,6 @@ export const idTranslations: Record<string, string> = {
   "Torrent couldn't be Removed": 'Torrent tidak dapat dihapus',
   "Torrent couldn't be Deleted": 'Torrent tidak dapat dihapus permanen',
   'Error reading torrents': 'Gagal membaca daftar torrent',
-  'Torrent Client Closed! So,Torrent Not Added':
-    'Klien torrent ditutup! Torrent tidak ditambahkan',
-  'Only torrent owner can change this torrent':
-    'Hanya pemilik torrent yang dapat mengubah torrent ini',
+  'Torrent Client Closed! So,Torrent Not Added': 'Klien torrent ditutup! Torrent tidak ditambahkan',
+  'Only torrent owner can change this torrent': 'Hanya pemilik torrent yang dapat mengubah torrent ini'
 };

@@ -8,7 +8,7 @@ alias docker=podman
 ```
 
 ## Podman / Docker Image
-Podman / Docker Images of `exatorrent` are officially available for `amd64` and `arm64` architectures . They are built on release of new version by Github Actions and are Hosted and available at [Github Container Registry](https://ghcr.io/tigefa4u/exatorrent) . Podman / Docker images of `exatorrent` can be pulled by
+Podman / Docker Images of `exatorrent` are officially available for `amd64` and `arm64` architectures . They are built and published by [GitHub Actions](../.github/workflows/docker.yml) on `v*` tags, pushes to the default `tigefa4u` branch, and manual workflow dispatch . Images are hosted at [GitHub Container Registry](https://ghcr.io/tigefa4u/exatorrent) and are tagged with `latest` for releases/default-branch builds, the branch or tag name, and `sha-<short-commit>` for every build . Podman / Docker images of `exatorrent` can be pulled by
 
 ```bash
 docker pull ghcr.io/tigefa4u/exatorrent:latest
