@@ -110,14 +110,14 @@ References:
 - [x] **Add GitHub Actions to build and push the Docker image to GHCR** — `.github/workflows/docker.yml`, `docs/docker.md`, `docs/config.md`
   Trigger on pushes to the default `tigefa4u` branch, `v*` tags, and `workflow_dispatch`; build multi-architecture `linux/amd64,linux/arm64`; publish to `ghcr.io/tigefa4u/exatorrent` with `latest` (tags/default branch), branch/tag name, and `sha-<short>` tags using `docker/metadata-action`; pin every action by commit SHA and keep GHCR package-write permission.
   Acceptance: workflow YAML passes a GitHub Actions linter; tags and multi-arch build are correct; local Docker build/smoke still passes and the workflow is ready to run on the next push.
-  Resolved: workflow rewritten with `contents: read`/`packages: write`, concurrency cancellation, QEMU, Buildx, GHCR login, metadata action `v6.2.0` pinned to a commit SHA, and image labels. `actionlint` v1.7.12 passes. Remote run is pending until the changes are committed and pushed.
+  Resolved: workflow rewritten with `contents: read`/`packages: write`, concurrency cancellation, QEMU, Buildx, GHCR login, metadata action `v6.2.0` pinned to a commit SHA, and image labels. `actionlint` v1.7.12 passes. Remote run `52067417866` on `d10d445` succeeded in 19m31s; `latest`, `tigefa4u`, and `sha-d10d445` manifests all provide `linux/amd64` and `linux/arm64`.
 
 ### UI polish & Docker workflow verification (2026-12-27)
 
 - `npm --prefix internal/web run check`, `npm --prefix internal/web run build`, and `npm --prefix internal/web run test` — pass (24 tests).
 - Browser smoke — Engine Settings has 0 `<textarea>` elements, 7 switches, numeric/text fields, tracker URL list, and localized labels; sidebar headings are `Navigasi`, `Admin`, `Lainnya`; no console errors or horizontal overflow.
 - `go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/docker.yml` — pass; YAML parses successfully.
-- Local Docker build and container smoke are re-run for the final UI; the new GHCR workflow will execute after commit and push.
+- Local Docker build and container smoke pass. Remote GitHub Actions Docker run `52067417866` succeeded, and `ghcr.io/tigefa4u/exatorrent` tags `latest`, `tigefa4u`, and `sha-d10d445` expose both `linux/amd64` and `linux/arm64`.
 
 ## P0 — security / crash
 
