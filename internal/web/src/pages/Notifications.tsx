@@ -9,23 +9,25 @@ import {
   Typography
 } from '@mui/material';
 import Page from '../components/Page';
+import { translateServerMessage, useTranslation } from '../i18n';
 import { resplist } from '../partials/core';
 import type { RespObject } from '../partials/core';
 import slocation from '../slocation';
 import { useStore } from '../useStore';
 
 function NotificationContent({ resp }: { resp: RespObject }) {
+  const { t, language } = useTranslation();
   return (
     <CardContent>
       <Typography variant="body1" sx={{ fontWeight: 700, wordBreak: 'break-all' }}>
-        {resp.message}
+        {translateServerMessage(resp.message, language)}
       </Typography>
       <Typography
         variant="body2"
         color="text.secondary"
         sx={{ mt: 0.5, wordBreak: 'break-all' }}
       >
-        {resp.type} {resp.state}
+        {t(resp.type)} {t(resp.state)}
         {resp.infohash ? ` ( ${resp.infohash} )` : ''}
       </Typography>
     </CardContent>
@@ -33,11 +35,12 @@ function NotificationContent({ resp }: { resp: RespObject }) {
 }
 
 export default function Notifications() {
+  const { t } = useTranslation();
   const list = useStore(resplist);
   const hasEntries = list?.has === true && Array.isArray(list.data) && list.data.length > 0;
 
   return (
-    <Page title="Notifications">
+    <Page title={t('Notifications')}>
       {hasEntries ? (
         <Stack spacing={2}>
           <Button
@@ -45,7 +48,7 @@ export default function Notifications() {
             fullWidth
             onClick={() => resplist.set({ has: false, data: [] })}
           >
-            Clear All
+            {t('Clear All')}
           </Button>
           <Stack spacing={1.5}>
             {list.data.map((resp, index) => {
@@ -80,10 +83,10 @@ export default function Notifications() {
         >
           <NotificationsNoneRoundedIcon sx={{ fontSize: 56 }} />
           <Typography variant="h6" component="p" color="inherit">
-            No Notifications
+            {t('No Notifications')}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
-            Server responses and notifications will appear here.
+            {t('Server responses and notifications will appear here.')}
           </Typography>
         </Box>
       )}

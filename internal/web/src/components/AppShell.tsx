@@ -41,10 +41,13 @@ import {
   Typography
 } from '@mui/material';
 import type { SvgIconComponent } from '@mui/icons-material';
+import { useTranslation } from '../i18n';
+import type { Translate } from '../i18n';
 import { adminmode, isAdmin, resplist, SignOut, Disconnect, isDisConnected } from '../partials/core';
 import slocation from '../slocation';
 import { useStore } from '../useStore';
 import ColorModeIconDropdown from '../theme/ColorModeIconDropdown';
+import LanguageIconDropdown from './LanguageIconDropdown';
 
 const drawerWidth = 250;
 
@@ -65,17 +68,17 @@ const navigation: NavItem[] = [
   { label: 'About', path: '/about', icon: InfoRoundedIcon }
 ];
 
-function sectionLabel(pathname: string) {
-  if (pathname === '/') return 'Dashboard';
-  if (pathname === '/torrents') return 'Torrents';
-  if (pathname.startsWith('/torrent/')) return 'Torrent details';
-  if (pathname === '/notifications') return 'Notifications';
-  if (pathname === '/settings') return 'Settings';
-  if (pathname === '/users') return 'Users';
-  if (pathname.startsWith('/user/')) return 'User details';
-  if (pathname === '/stats') return 'Stats';
-  if (pathname === '/about') return 'About';
-  return 'Not Found';
+function sectionLabel(pathname: string, t: Translate) {
+  if (pathname === '/') return t('Dashboard');
+  if (pathname === '/torrents') return t('Torrents');
+  if (pathname.startsWith('/torrent/')) return t('Torrent details');
+  if (pathname === '/notifications') return t('Notifications');
+  if (pathname === '/settings') return t('Settings');
+  if (pathname === '/users') return t('Users');
+  if (pathname.startsWith('/user/')) return t('User details');
+  if (pathname === '/stats') return t('Stats');
+  if (pathname === '/about') return t('About');
+  return t('Not Found');
 }
 
 function isActive(pathname: string, path: string) {
@@ -104,6 +107,7 @@ function SidebarContent({
   usertype,
   onNavigate
 }: SidebarContentProps) {
+  const { t } = useTranslation();
   const [accountAnchor, setAccountAnchor] = useState<null | HTMLElement>(null);
   const accountOpen = Boolean(accountAnchor);
 
@@ -147,16 +151,16 @@ function SidebarContent({
             exatorrent
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            torrent client
+            {t('torrent client')}
           </Typography>
         </Box>
       </Stack>
       <Divider />
       <List
         component="nav"
-        aria-label="Main navigation"
+        aria-label={t('Main navigation')}
         sx={{ px: 1, overflowY: 'auto', flexGrow: 1 }}
-        subheader={<ListSubheader component="div">Navigation</ListSubheader>}
+        subheader={<ListSubheader component="div">{t('Navigation')}</ListSubheader>}
       >
         {navigation
           .filter((item) => !item.adminOnly || admin)
@@ -185,7 +189,7 @@ function SidebarContent({
                     <Icon fontSize="small" />
                   )}
                 </ListItemIcon>
-                <ListItemText primary={item.label} />
+                <ListItemText primary={t(item.label)} />
               </ListItemButton>
             );
           })}
@@ -200,7 +204,7 @@ function SidebarContent({
                   onChange={(event) => adminmode.set(event.target.checked)}
                 />
               }
-              label={<Typography variant="body2">Admin mode</Typography>}
+              label={<Typography variant="body2">{t('Admin mode')}</Typography>}
             />
           </ListItem>
         ) : null}
@@ -210,16 +214,16 @@ function SidebarContent({
         <Avatar sx={{ width: 36, height: 36 }}>{username.slice(0, 1).toUpperCase()}</Avatar>
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
           <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
-            {username || 'user'}
+            {username || t('user')}
           </Typography>
           <Typography variant="caption" color="text.secondary" noWrap>
-            {usertype}
+            {t(usertype)}
           </Typography>
         </Box>
-        <Tooltip title="Account options">
+        <Tooltip title={t('Account options')}>
           <IconButton
             size="small"
-            aria-label="Account options"
+            aria-label={t('Account options')}
             aria-controls={accountOpen ? 'account-menu' : undefined}
             aria-haspopup="true"
             aria-expanded={accountOpen ? 'true' : undefined}
@@ -245,7 +249,7 @@ function SidebarContent({
             <ListItemIcon>
               <SettingsRoundedIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText>Change password</ListItemText>
+            <ListItemText>{t('Change password')}</ListItemText>
           </MenuItem>
           <MenuItem
             onClick={() => {
@@ -257,7 +261,7 @@ function SidebarContent({
             <ListItemIcon>
               <WifiOffRoundedIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText>Disconnect</ListItemText>
+            <ListItemText>{t('Disconnect')}</ListItemText>
           </MenuItem>
           <MenuItem
             onClick={() => {
@@ -269,7 +273,7 @@ function SidebarContent({
             <ListItemIcon>
               <LogoutRoundedIcon fontSize="small" />
             </ListItemIcon>
-            <ListItemText>Sign out</ListItemText>
+            <ListItemText>{t('Sign out')}</ListItemText>
           </MenuItem>
         </Menu>
       </Stack>
@@ -278,6 +282,7 @@ function SidebarContent({
 }
 
 export default function AppShell({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const location = useStore(slocation);
@@ -333,7 +338,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <IconButton
               edge="start"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
+              aria-label={t('Open navigation')}
               sx={{ mr: 1 }}
             >
               <MenuRoundedIcon />
@@ -341,9 +346,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <Typography variant="h6" sx={{ flexGrow: 1 }}>
               exatorrent
             </Typography>
-            <Tooltip title="Notifications">
+            <Tooltip title={t('Notifications')}>
               <IconButton
-                aria-label="Notifications"
+                aria-label={t('Notifications')}
                 onClick={() => navigate('/notifications')}
                 disabled={disconnected}
               >
@@ -352,7 +357,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 </Badge>
               </IconButton>
             </Tooltip>
-            <ColorModeIconDropdown aria-label="Change color mode" />
+            <LanguageIconDropdown />
+            <ColorModeIconDropdown aria-label={t('Change color mode')} />
           </Toolbar>
         </AppBar>
       ) : null}
@@ -399,13 +405,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {desktop ? (
             <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
               {pathname !== '/' ? (
-                <Tooltip title="Go back">
-                  <IconButton aria-label="Go back" onClick={goBack} size="small">
+                <Tooltip title={t('Go back')}>
+                  <IconButton aria-label={t('Go back')} onClick={goBack} size="small">
                     <ArrowBackRoundedIcon />
                   </IconButton>
                 </Tooltip>
               ) : null}
-              <Breadcrumbs aria-label="breadcrumb" sx={{ flexGrow: 1 }}>
+              <Breadcrumbs aria-label={t('breadcrumb')} sx={{ flexGrow: 1 }}>
                 <Link
                   component="button"
                   type="button"
@@ -416,11 +422,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 >
                   exatorrent
                 </Link>
-                <Typography color="text.primary">{sectionLabel(pathname)}</Typography>
+                <Typography color="text.primary">{sectionLabel(pathname, t)}</Typography>
               </Breadcrumbs>
-              <Tooltip title="Notifications">
+              <Tooltip title={t('Notifications')}>
                 <IconButton
-                  aria-label="Notifications"
+                  aria-label={t('Notifications')}
                   onClick={() => navigate('/notifications')}
                   disabled={disconnected}
                 >
@@ -429,7 +435,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   </Badge>
                 </IconButton>
               </Tooltip>
-              <ColorModeIconDropdown aria-label="Change color mode" />
+              <LanguageIconDropdown />
+              <ColorModeIconDropdown aria-label={t('Change color mode')} />
             </Stack>
           ) : null}
           {children}

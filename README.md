@@ -79,6 +79,7 @@ and mise override/lockfile workflow.
 * Powered by [anacrolix/torrent](https://github.com/anacrolix/torrent)
 * Download/Upload [Rate limiter](docs/usage.md#rate-limiter) (Optional)
 * Material UI light/dark theme with a persistent desktop sidebar and mobile drawer navigation
+* English and Indonesian UI with a language selector beside the light/dark mode toggle
 * Apply [Blocklist](docs/usage.md#blocklist) (Optional)
 * [Configurable](docs/config.md) via Config File but works fine with Zero Configuration
 * Share Files by Unlocking Torrent or Lock Torrent (protect by Auth)  to prevent External Access 

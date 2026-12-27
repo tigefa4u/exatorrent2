@@ -14,26 +14,33 @@ import Torrent from './pages/Torrent';
 import Torrents from './pages/Torrents';
 import User from './pages/User';
 import Users from './pages/Users';
+import { language as languageStore, useTranslation } from './i18n';
 import { Connect, isAdmin, isDisConnected } from './partials/core';
 import slocation from './slocation';
 import AppTheme from './theme/AppTheme';
 import { useStore } from './useStore';
 
 function NotFound() {
+  const { t } = useTranslation();
   return (
     <Typography variant="h5" color="error" sx={{ py: 6, textAlign: 'center' }}>
-      Not Found
+      {t('Not Found')}
     </Typography>
   );
 }
 
 export default function App() {
+  const language = useStore(languageStore);
   const location = useStore(slocation);
   const admin = useStore(isAdmin);
   const disconnected = useStore(isDisConnected);
   const pathname = location.pathname;
   const isSignin = pathname === '/signin';
   const isFile = pathname === '/file';
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   useEffect(() => {
     if (!isSignin && !isFile && !disconnected) {

@@ -1,5 +1,7 @@
 exatorrent is [BitTorrent](https://www.bittorrent.org) Client . It is written in `go` . It is made to be hosted in Servers to turn them into Torrent Server / Seedbox . It can also be run locally ( it's totally worthy because `exatorrent` provides several features not found in other Torrent Clients ) as well .
 
+The web client is built with React and Material UI. It supports English and Bahasa Indonesia through a language selector placed beside the light/dark mode toggle, and uses a persistent sidebar on desktop with a drawer on mobile.
+
 exatorrent is small in size and comes with no bloat . It is compiled into a single executable binary with minimal external dependencies; Linux release targets are statically linked, while macOS targets use the system libraries. Just download exatorrent and run it . That's it . You can also build `exatorrent` from sources as `exatorrent` is open source . Thus , deploying / running `exatorrent` is very easy .
 
 `exatorrent` built binary executables are provided with each new [releases](https://github.com/tigefa4u/exatorrent2/releases/latest) . Docker / Podman Images are also provided .

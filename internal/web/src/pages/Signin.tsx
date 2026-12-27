@@ -18,10 +18,13 @@ import {
   Typography
 } from '@mui/material';
 import { SignIn } from '../partials/core';
+import { useTranslation } from '../i18n';
 import slocation from '../slocation';
+import LanguageIconDropdown from '../components/LanguageIconDropdown';
 import ColorModeIconDropdown from '../theme/ColorModeIconDropdown';
 
 export default function Signin() {
+  const { t } = useTranslation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -31,7 +34,6 @@ export default function Signin() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    document.title = 'Sign in - exatorrent';
     try {
       const stored = localStorage.getItem('exausername');
       if (stored) {
@@ -40,28 +42,32 @@ export default function Signin() {
     } catch (err) {
       console.warn('Could not read the saved username', err);
     }
+  }, []);
+
+  useEffect(() => {
+    document.title = t('Sign in - exatorrent');
     return () => {
       document.title = 'exatorrent';
     };
-  }, []);
+  }, [t]);
 
   const validate = () => {
     let valid = true;
     if (!username) {
-      setUsernameError('Username is required.');
+      setUsernameError(t('Username is required.'));
       valid = false;
     } else if (username.length <= 5) {
-      setUsernameError('Username must be longer than 5 characters.');
+      setUsernameError(t('Username must be longer than 5 characters.'));
       valid = false;
     } else {
       setUsernameError('');
     }
 
     if (!password) {
-      setPasswordError('Password is required.');
+      setPasswordError(t('Password is required.'));
       valid = false;
     } else if (password.length <= 5) {
-      setPasswordError('Password must be longer than 5 characters.');
+      setPasswordError(t('Password must be longer than 5 characters.'));
       valid = false;
     } else {
       setPasswordError('');
@@ -92,7 +98,7 @@ export default function Signin() {
       }
       slocation.goto(target);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Error authenticating');
+      setAuthError(err instanceof Error ? t(err.message) : t('Error authenticating'));
     } finally {
       setBusy(false);
     }
@@ -113,10 +119,14 @@ export default function Signin() {
         })
       })}
     >
-      <ColorModeIconDropdown
-        aria-label="Change color mode"
-        sx={{ position: 'fixed', top: '1rem', right: '1rem' }}
-      />
+      <Stack
+        direction="row"
+        spacing={0.5}
+        sx={{ position: 'fixed', top: '1rem', right: '1rem', zIndex: 1, alignItems: 'center' }}
+      >
+        <LanguageIconDropdown />
+        <ColorModeIconDropdown aria-label={t('Change color mode')} />
+      </Stack>
       <Card
         variant="outlined"
         sx={{
@@ -154,10 +164,10 @@ export default function Signin() {
             variant="h4"
             sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
           >
-            Sign in
+            {t('Sign in')}
           </Typography>
           <Typography color="text.secondary">
-            Sign in to your exatorrent account
+            {t('Sign in to your exatorrent account')}
           </Typography>
         </Stack>
         {authError ? <Alert severity="error">{authError}</Alert> : null}
@@ -168,7 +178,7 @@ export default function Signin() {
           sx={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 2 }}
         >
           <FormControl>
-            <FormLabel htmlFor="username">Username</FormLabel>
+            <FormLabel htmlFor="username">{t('Username')}</FormLabel>
             <TextField
               error={Boolean(usernameError)}
               helperText={usernameError}
@@ -182,7 +192,7 @@ export default function Signin() {
                   setUsernameError('');
                 }
               }}
-              placeholder="your username"
+              placeholder={t('your username')}
               autoComplete="username"
               autoFocus
               required
@@ -192,7 +202,7 @@ export default function Signin() {
             />
           </FormControl>
           <FormControl>
-            <FormLabel htmlFor="password">Password</FormLabel>
+            <FormLabel htmlFor="password">{t('Password')}</FormLabel>
             <TextField
               error={Boolean(passwordError)}
               helperText={passwordError}
@@ -217,7 +227,7 @@ export default function Signin() {
                   endAdornment: (
                     <InputAdornment position="end">
                       <IconButton
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? t('Hide password') : t('Show password')}
                         onClick={() => setShowPassword((value) => !value)}
                         onMouseDown={(event) => event.preventDefault()}
                         edge="end"
@@ -242,7 +252,7 @@ export default function Signin() {
             disabled={busy}
             startIcon={busy ? <CircularProgress size={18} color="inherit" /> : undefined}
           >
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? t('Signing in…') : t('Sign in')}
           </Button>
         </Box>
       </Card>

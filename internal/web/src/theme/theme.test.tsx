@@ -1,6 +1,7 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { useColorScheme } from '@mui/material/styles';
+import { useColorScheme, useTheme } from '@mui/material/styles';
+import { setLanguage } from '../i18n';
 import AppTheme from './AppTheme';
 
 function ModeProbe() {
@@ -44,5 +45,41 @@ describe('AppTheme color mode', () => {
       expect(document.documentElement.getAttribute('data-mui-color-scheme')).toBe('light');
       expect(localStorage.getItem('mui-mode')).toBe('light');
     });
+  });
+});
+
+function LocaleProbe() {
+  const theme = useTheme();
+  const components = theme.components as
+    | Record<string, { defaultProps?: { labelRowsPerPage?: string } }>
+    | undefined;
+  return (
+    <span data-testid="mui-locale">
+      {components?.MuiTablePagination?.defaultProps?.labelRowsPerPage ?? ''}
+    </span>
+  );
+}
+
+describe('AppTheme MUI locale', () => {
+  it('switches MUI built-in locale text between Indonesian and English', async () => {
+    setLanguage('id');
+    render(
+      <AppTheme>
+        <LocaleProbe />
+      </AppTheme>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mui-locale').textContent).toBe('Baris per halaman:');
+    });
+
+    act(() => {
+      setLanguage('en');
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('mui-locale').textContent).toBe('');
+    });
+    setLanguage('en');
   });
 });

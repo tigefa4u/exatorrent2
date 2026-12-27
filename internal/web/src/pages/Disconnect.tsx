@@ -1,15 +1,18 @@
 import { useEffect } from 'react';
 import WifiOffRoundedIcon from '@mui/icons-material/WifiOffRounded';
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { useTranslation } from '../i18n';
 import { Connect, SignOut } from '../partials/core';
 
 export default function Disconnect() {
+  const { t } = useTranslation();
+
   useEffect(() => {
-    document.title = 'exatorrent - Disconnected';
+    document.title = t('exatorrent - Disconnected');
     return () => {
       document.title = 'exatorrent';
     };
-  }, []);
+  }, [t]);
 
   return (
     <Box
@@ -27,10 +30,10 @@ export default function Disconnect() {
           <WifiOffRoundedIcon color="error" sx={{ fontSize: 56 }} />
           <Stack spacing={0.5} sx={{ alignItems: 'center' }}>
             <Typography variant="h5" component="h1">
-              Disconnected
+              {t('Disconnected')}
             </Typography>
             <Typography color="text.secondary" sx={{ textAlign: 'center' }}>
-              The connection to the exatorrent server was lost.
+              {t('The connection to the exatorrent server was lost.')}
             </Typography>
           </Stack>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ width: '100%' }}>
@@ -41,7 +44,7 @@ export default function Disconnect() {
               onClick={() => Connect()}
               sx={{ flex: 1 }}
             >
-              Reconnect
+              {t('Reconnect')}
             </Button>
             <Button
               variant="outlined"
@@ -50,7 +53,7 @@ export default function Disconnect() {
               onClick={() => void SignOut()}
               sx={{ flex: 1 }}
             >
-              Sign out
+              {t('Sign out')}
             </Button>
           </Stack>
         </Stack>

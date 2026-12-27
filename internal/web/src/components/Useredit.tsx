@@ -17,6 +17,7 @@ import {
   Typography
 } from '@mui/material';
 import ConfirmDialog from './ConfirmDialog';
+import { useTranslation } from '../i18n';
 import { pushToast, RequestAndWait, Send } from '../partials/core';
 import slocation from '../slocation';
 
@@ -33,6 +34,7 @@ export default function Useredit({
   timestring = '',
   selected = 'disabled'
 }: UsereditProps) {
+  const { t } = useTranslation();
   const [oldselected] = useState<UserType>(selected);
   const [selectedValue, setSelectedValue] = useState<UserType>(selected);
   const [usereditmode, setUsereditmode] = useState(false);
@@ -77,8 +79,9 @@ export default function Useredit({
     } catch (err) {
       pushToast(
         'error',
-        'Could not remove user: ' +
-          (err instanceof Error ? err.message : 'connection error')
+        t('Could not remove user: {{error}}', {
+          error: err instanceof Error ? err.message : t('connection error')
+        })
       );
     } finally {
       setRemovingUser(false);
@@ -104,7 +107,7 @@ export default function Useredit({
           aop: 1
         });
       } else {
-        pushToast('error', 'Same Usertype Selected');
+        pushToast('error', t('Same Usertype Selected'));
       }
     }
   };
@@ -126,26 +129,26 @@ export default function Useredit({
               {username}
             </Typography>
             <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
-              Created at {timestring}
+              {t('Created at {{time}}', { time: timestring })}
             </Typography>
           </Stack>
           <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-            <Tooltip title={usereditmode ? 'Close edit' : 'Edit user'}>
+            <Tooltip title={usereditmode ? t('Close edit') : t('Edit user')}>
               <IconButton
                 size="small"
-                aria-label="Edit user"
+                aria-label={t('Edit user')}
                 aria-pressed={usereditmode}
                 onClick={() => setUsereditmode((value) => !value)}
               >
                 <EditRoundedIcon fontSize="small" />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Remove user">
+            <Tooltip title={t('Remove user')}>
               <span>
                 <IconButton
                   size="small"
                   color="error"
-                  aria-label={`Remove user ${username}`}
+                  aria-label={t('Remove user {{username}}', { username })}
                   disabled={removingUser}
                   onClick={() => setConfirmRemove(true)}
                 >
@@ -153,10 +156,10 @@ export default function Useredit({
                 </IconButton>
               </span>
             </Tooltip>
-            <Tooltip title="View user's torrents">
+            <Tooltip title={t("View user's torrents")}>
               <IconButton
                 size="small"
-                aria-label={`View torrents for ${username}`}
+                aria-label={t('View torrents for {{username}}', { username })}
                 onClick={() => slocation.goto(`/user/${encodeURIComponent(username)}`)}
               >
                 <ArrowForwardRoundedIcon fontSize="small" />
@@ -173,8 +176,8 @@ export default function Useredit({
             >
               <TextField
                 id={`change-pw-${username}`}
-                label="New password"
-                placeholder="Enter New Password"
+                label={t('New password')}
+                placeholder={t('Enter New Password')}
                 type="password"
                 size="small"
                 fullWidth
@@ -190,7 +193,7 @@ export default function Useredit({
                 onClick={revokeToken}
                 sx={{ flexShrink: 0 }}
               >
-                Revoke token
+                {t('Revoke token')}
               </Button>
             </Stack>
             <Stack
@@ -199,20 +202,20 @@ export default function Useredit({
               sx={{ alignItems: { sm: 'center' } }}
             >
               <FormControl size="small" sx={{ flexGrow: 1, minWidth: 160 }}>
-                <InputLabel id={typeLabelId}>User type</InputLabel>
+                <InputLabel id={typeLabelId}>{t('User type')}</InputLabel>
                 <Select
                   labelId={typeLabelId}
                   value={selectedValue}
-                  label="User type"
+                  label={t('User type')}
                   onChange={(event) => setSelectedValue(event.target.value as UserType)}
                 >
-                  <MenuItem value="user">User</MenuItem>
-                  <MenuItem value="disabled">Disabled</MenuItem>
-                  <MenuItem value="admin">Admin</MenuItem>
+                  <MenuItem value="user">{t('User')}</MenuItem>
+                  <MenuItem value="disabled">{t('Disabled')}</MenuItem>
+                  <MenuItem value="admin">{t('Admin')}</MenuItem>
                 </Select>
               </FormControl>
               <Button variant="contained" onClick={updateuser} sx={{ flexShrink: 0 }}>
-                Update
+                {t('Update')}
               </Button>
             </Stack>
           </Stack>
@@ -220,9 +223,9 @@ export default function Useredit({
       </Stack>
       <ConfirmDialog
         open={confirmRemove}
-        title="Remove user"
-        message={`Remove user "${username}"? This cannot be undone.`}
-        confirmLabel="Remove"
+        title={t('Remove user')}
+        message={t('Remove user "{{username}}"? This cannot be undone.', { username })}
+        confirmLabel={t('Remove')}
         busy={removingUser}
         onCancel={() => setConfirmRemove(false)}
         onConfirm={() => void removeUser()}

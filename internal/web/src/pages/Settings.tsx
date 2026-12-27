@@ -21,6 +21,7 @@ import {
 import ConfirmDialog from '../components/ConfirmDialog';
 import Page from '../components/Page';
 import Section from '../components/Section';
+import { formatNumber, translateServerMessage, useTranslation } from '../i18n';
 import {
   adminmode,
   diskstats,
@@ -51,6 +52,7 @@ function storedUsername(): string {
 }
 
 export default function Settings() {
+  const { t } = useTranslation();
   const admin = useStore(isAdmin);
   const adminMode = useStore(adminmode);
   const dontStart = useStore(dontstart);
@@ -84,7 +86,7 @@ export default function Settings() {
 
   const changePassword = async () => {
     if (newpassword.length <= 5) {
-      const message = 'Size of New Password must be more than 5';
+      const message = t('Size of New Password must be more than 5');
       setPwError(message);
       pushToast('error', message);
       return;
@@ -106,16 +108,16 @@ export default function Settings() {
             (msg.state === 'success' && msg.message === 'Password updated'))
       );
       if (resp.state !== 'success') {
-        setPwError(resp.message || 'Could not update password');
+        setPwError(translateServerMessage(resp.message) || t('Could not update password'));
         return;
       }
       setNewpassword('');
       setEditmode(false);
       await SignOut();
     } catch (err) {
-      const message =
-        'Could not update password: ' +
-        (err instanceof Error ? err.message : 'connection error');
+      const message = t('Could not update password: {{error}}', {
+        error: err instanceof Error ? err.message : t('connection error')
+      });
       setPwError(message);
       pushToast('error', message);
     } finally {
@@ -150,8 +152,9 @@ export default function Settings() {
     } catch (err) {
       pushToast(
         'error',
-        'Could not delete trackers: ' +
-          (err instanceof Error ? err.message : 'connection error')
+        t('Could not delete trackers: {{error}}', {
+          error: err instanceof Error ? err.message : t('connection error')
+        })
       );
     } finally {
       setTrackersBusy(false);
@@ -161,7 +164,7 @@ export default function Settings() {
 
   const updateEngConfig = () => {
     if (engsettingsstring.length === 0) {
-      pushToast('error', 'Empty Config!');
+      pushToast('error', t('Empty Config!'));
       return;
     }
     try {
@@ -174,8 +177,9 @@ export default function Settings() {
     } catch (err) {
       pushToast(
         'error',
-        'Could not update config: ' +
-          (err instanceof Error ? err.message : 'encoding error')
+        t('Could not update config: {{error}}', {
+          error: err instanceof Error ? err.message : t('encoding error')
+        })
       );
     }
   };
@@ -184,11 +188,13 @@ export default function Settings() {
     pendingDelete === null
       ? ''
       : pendingDelete === 'all'
-        ? 'Delete all trackers from TrackerDB? This cannot be undone.'
-        : `Delete ${pendingDelete || 0} trackers from TrackerDB? This cannot be undone.`;
+        ? t('Delete all trackers from TrackerDB? This cannot be undone.')
+        : t('Delete {{count}} trackers from TrackerDB? This cannot be undone.', {
+            count: pendingDelete || 0
+          });
 
   return (
-    <Page title="Settings">
+    <Page title={t('Settings')}>
       <Card variant="outlined">
         <Stack
           direction="row"
@@ -196,9 +202,11 @@ export default function Settings() {
           sx={{ px: 2, py: 1.5, alignItems: 'center', flexWrap: 'wrap' }}
         >
           <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, flexGrow: 1 }}>
-            User Settings
+            {t('User Settings')}
           </Typography>
-          {admin ? <Chip label="admin" size="small" variant="outlined" color="primary" /> : null}
+          {admin ? (
+            <Chip label={t('admin')} size="small" variant="outlined" color="primary" />
+          ) : null}
         </Stack>
         <Divider />
         <CardContent>
@@ -210,7 +218,7 @@ export default function Settings() {
                 sx={{ alignItems: { sm: 'center' } }}
               >
                 <TextField
-                  label="Username"
+                  label={t('Username')}
                   name="username"
                   value={username}
                   disabled
@@ -224,7 +232,7 @@ export default function Settings() {
                   onClick={() => setEditmode(true)}
                   sx={{ flexShrink: 0 }}
                 >
-                  Change password
+                  {t('Change password')}
                 </Button>
               </Stack>
             ) : (
@@ -234,7 +242,7 @@ export default function Settings() {
                 sx={{ alignItems: { sm: 'flex-start' } }}
               >
                 <TextField
-                  label="New password"
+                  label={t('New password')}
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   value={newpassword}
@@ -245,7 +253,7 @@ export default function Settings() {
                     }
                   }}
                   error={Boolean(pwError)}
-                  helperText={pwError || 'Must be longer than 5 characters.'}
+                  helperText={pwError || t('Must be longer than 5 characters.')}
                   autoComplete="new-password"
                   size="small"
                   fullWidth
@@ -255,7 +263,7 @@ export default function Settings() {
                       endAdornment: (
                         <InputAdornment position="end">
                           <IconButton
-                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            aria-label={showPassword ? t('Hide password') : t('Show password')}
                             onClick={() => setShowPassword((value) => !value)}
                             onMouseDown={(event) => event.preventDefault()}
                             edge="end"
@@ -281,7 +289,7 @@ export default function Settings() {
                       setPwError('');
                     }}
                   >
-                    Cancel
+                    {t('Cancel')}
                   </Button>
                   <Button
                     variant="contained"
@@ -291,7 +299,7 @@ export default function Settings() {
                     }
                     onClick={() => void changePassword()}
                   >
-                    Update
+                    {t('Update')}
                   </Button>
                 </Stack>
               </Stack>
@@ -303,7 +311,7 @@ export default function Settings() {
                   onChange={(event) => setDontStartPreference(event.target.checked)}
                 />
               }
-              label="Don't Start Torrents on Add"
+              label={t("Don't Start Torrents on Add")}
               labelPlacement="start"
               sx={{ ml: 0, mr: 0, justifyContent: 'space-between', width: '100%' }}
             />
@@ -315,7 +323,7 @@ export default function Settings() {
                     onChange={(event) => adminmode.set(event.target.checked)}
                   />
                 }
-                label="Admin Mode"
+                label={t('Admin mode')}
                 labelPlacement="start"
                 sx={{ ml: 0, mr: 0, justifyContent: 'space-between', width: '100%' }}
               />
@@ -325,7 +333,7 @@ export default function Settings() {
       </Card>
 
       <Section
-        title="Disk Usage"
+        title={t('Disk Usage')}
         expanded={diskOpen}
         onExpandedChange={(expanded) => {
           setDiskOpen(expanded);
@@ -340,24 +348,27 @@ export default function Settings() {
               }
             : undefined
         }
-        refreshLabel="Refresh disk usage"
+        refreshLabel={t('Refresh disk usage')}
       >
         <Stack spacing={1}>
           <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
-            Total: {fileSize(disk.total)}
+            {t('Total: {{size}}', { size: fileSize(disk.total) })}
           </Typography>
           <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
-            Free: {fileSize(disk.free)}
+            {t('Free: {{size}}', { size: fileSize(disk.free) })}
           </Typography>
           <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
-            Used: {fileSize(disk.used)} ({safeNumber(disk.usedPercent)} %)
+            {t('Used: {{size}} ({{percent}} %)', {
+              size: fileSize(disk.used),
+              percent: formatNumber(safeNumber(disk.usedPercent))
+            })}
           </Typography>
         </Stack>
       </Section>
 
       {admin ? (
         <Section
-          title="Misc Settings"
+          title={t('Misc Settings')}
           expanded={miscOpen}
           onExpandedChange={(expanded) => {
             setMiscOpen(expanded);
@@ -372,11 +383,13 @@ export default function Settings() {
                 }
               : undefined
           }
-          refreshLabel="Refresh tracker count"
+          refreshLabel={t('Refresh tracker count')}
         >
           <Stack spacing={1.5}>
             <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
-              Total Number of Trackers in TrackerDB: {trackerCount}
+              {t('Total Number of Trackers in TrackerDB: {{count}}', {
+                count: trackerCount
+              })}
             </Typography>
             <Button
               variant="outlined"
@@ -385,25 +398,25 @@ export default function Settings() {
               disabled={trackersBusy}
               onClick={() => setPendingDelete('all')}
             >
-              Delete All Trackers in TrackerDB
+              {t('Delete All Trackers in TrackerDB')}
             </Button>
             <Button
               variant="outlined"
               fullWidth
               onClick={() => Send({ command: 'trackerdbrefresh', aop: 1 })}
             >
-              Refresh TrackerDB
+              {t('Refresh TrackerDB')}
             </Button>
             <Button
               variant="outlined"
               fullWidth
               onClick={() => Send({ command: 'stoponseedratio', aop: 1 })}
             >
-              Seed Ratio Check
+              {t('Seed Ratio Check')}
             </Button>
             <Divider sx={{ my: 0.5 }} />
             <TextField
-              label="Delete these many trackers from TrackerDB"
+              label={t('Delete these many trackers from TrackerDB')}
               value={trdelno}
               onChange={(event) => setTrdelno(event.target.value)}
               type="text"
@@ -417,11 +430,11 @@ export default function Settings() {
               disabled={trackersBusy}
               onClick={() => setPendingDelete(trdelno ?? '')}
             >
-              Delete Trackers
+              {t('Delete Trackers')}
             </Button>
             <Divider sx={{ my: 0.5 }} />
             <TextField
-              label="Stop Torrents on Reaching this Seedratio"
+              label={t('Stop Torrents on Reaching this Seedratio')}
               value={srno}
               onChange={(event) => setSrno(event.target.value)}
               type="text"
@@ -439,7 +452,7 @@ export default function Settings() {
                 })
               }
             >
-              Stop Torrents
+              {t('Stop Torrents')}
             </Button>
           </Stack>
         </Section>
@@ -447,7 +460,7 @@ export default function Settings() {
 
       {admin ? (
         <Section
-          title="Engine Settings"
+          title={t('Engine Settings')}
           expanded={engOpen}
           onExpandedChange={(expanded) => {
             setEngOpen(expanded);
@@ -462,22 +475,22 @@ export default function Settings() {
                 }
               : undefined
           }
-          refreshLabel="Refresh engine settings"
+          refreshLabel={t('Refresh engine settings')}
           actions={
             engOpen ? (
               <Button size="small" variant="contained" onClick={updateEngConfig}>
-                Update
+                {t('Update')}
               </Button>
             ) : undefined
           }
         >
           <TextField
-            label="Engine configuration (JSON)"
+            label={t('Engine configuration (JSON)')}
             multiline
             fullWidth
             minRows={12}
             maxRows={24}
-            helperText="Edit the JSON configuration, then click Update."
+            helperText={t('Edit the JSON configuration, then click Update.')}
             value={engsettingsstring}
             onChange={(event) => setEngsettingsstring(event.target.value)}
             slotProps={{
@@ -500,14 +513,16 @@ export default function Settings() {
         startIcon={<InfoRoundedIcon />}
         onClick={() => slocation.goto('/about')}
       >
-        About exatorrent
+        {t('About exatorrent')}
       </Button>
 
       <ConfirmDialog
         open={pendingDelete !== null}
-        title={pendingDelete === 'all' ? 'Delete all trackers' : 'Delete trackers'}
+        title={
+          pendingDelete === 'all' ? t('Delete all trackers') : t('Delete trackers')
+        }
         message={pendingDeleteMessage}
-        confirmLabel="Delete"
+        confirmLabel={t('Delete')}
         busy={trackersBusy}
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => {

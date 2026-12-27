@@ -27,10 +27,12 @@ import {
   isDisConnected,
   Send
 } from '../partials/core';
+import { useTranslation } from '../i18n';
 import slocation from '../slocation';
 import { useStore } from '../useStore';
 
 export default function File() {
+  const { t } = useTranslation();
   const path = useStore(fileviewpath);
   const infohash = useStore(fileviewinfohash);
   const token = useStore(downloadToken);
@@ -110,8 +112,8 @@ export default function File() {
         spacing={1}
         sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
       >
-        <Tooltip title="Go back">
-          <IconButton edge="start" aria-label="Go back" onClick={goBack}>
+        <Tooltip title={t('Go back')}>
+          <IconButton edge="start" aria-label={t('Go back')} onClick={goBack}>
             <ArrowBackRoundedIcon />
           </IconButton>
         </Tooltip>
@@ -127,7 +129,7 @@ export default function File() {
 
       {!hasFile ? (
         <Alert severity="info">
-          No file selected. Open a file from a torrent&apos;s Browse Files section.
+          {t("No file selected. Open a file from a torrent's Browse Files section.")}
         </Alert>
       ) : (
         <Stack spacing={2} sx={{ alignItems: 'stretch' }}>
@@ -165,12 +167,12 @@ export default function File() {
               sx={{ px: 2, py: 1, alignItems: 'center', justifyContent: 'space-between' }}
             >
               <Typography variant="body2" color="text.secondary">
-                Use Stream API
+                {t('Use Stream API')}
               </Typography>
               <Switch
                 checked={stream}
                 onChange={(event) => setStream(event.target.checked)}
-                slotProps={{ input: { 'aria-label': 'Use Stream API' } }}
+                slotProps={{ input: { 'aria-label': t('Use Stream API') } }}
               />
             </Stack>
           </Paper>
@@ -187,7 +189,7 @@ export default function File() {
                 fullWidth
                 startIcon={<PlayArrowRoundedIcon />}
               >
-                Play in VLC
+                {t('Play in VLC')}
               </Button>
               <Button
                 component="a"
@@ -200,13 +202,13 @@ export default function File() {
                 startIcon={<PlayArrowRoundedIcon />}
                 sx={{ display: { xs: 'flex', md: 'none' } }}
               >
-                Play in MPV
+                {t('Play in MPV')}
               </Button>
             </>
           ) : null}
 
           <TextField
-            label="File URL"
+            label={t('File URL')}
             value={fileOriginUrl}
             fullWidth
             size="small"
@@ -228,7 +230,7 @@ export default function File() {
             fullWidth
             startIcon={<DownloadRoundedIcon />}
           >
-            Download
+            {t('Download')}
           </Button>
         </Stack>
       )}

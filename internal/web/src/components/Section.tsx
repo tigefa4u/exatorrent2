@@ -12,6 +12,7 @@ import {
   Tooltip,
   Typography
 } from '@mui/material';
+import { useTranslation } from '../i18n';
 
 interface SectionProps {
   title: string;
@@ -36,6 +37,7 @@ export default function Section({
   actions,
   children
 }: SectionProps) {
+  const { t } = useTranslation();
   const contentId = useId();
   const [innerExpanded, setInnerExpanded] = useState(defaultExpanded);
   const isExpanded = expanded ?? innerExpanded;
@@ -54,8 +56,12 @@ export default function Section({
           {title}
         </Typography>
         {onRefresh ? (
-          <Tooltip title={refreshLabel ?? `Refresh ${title}`}>
-            <IconButton size="small" onClick={onRefresh} aria-label={refreshLabel ?? `Refresh ${title}`}>
+          <Tooltip title={refreshLabel ?? t('Refresh {{title}}', { title })}>
+            <IconButton
+              size="small"
+              onClick={onRefresh}
+              aria-label={refreshLabel ?? t('Refresh {{title}}', { title })}
+            >
               <RefreshRoundedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
@@ -66,7 +72,9 @@ export default function Section({
           onClick={toggle}
           aria-expanded={isExpanded}
           aria-controls={contentId}
-          aria-label={isExpanded ? `Collapse ${title}` : `Expand ${title}`}
+          aria-label={
+            isExpanded ? t('Collapse {{title}}', { title }) : t('Expand {{title}}', { title })
+          }
         >
           <ExpandMoreRoundedIcon
             sx={{ transition: 'transform 150ms', transform: isExpanded ? 'rotate(180deg)' : 'none' }}

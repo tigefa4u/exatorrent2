@@ -21,6 +21,8 @@ import {
   Typography
 } from '@mui/material';
 import ConfirmDialog from './ConfirmDialog';
+import { formatNumber, useTranslation } from '../i18n';
+import type { Translate } from '../i18n';
 import {
   adminmode,
   dontstart,
@@ -45,20 +47,20 @@ export interface TorrentCardProps {
   locked?: boolean;
 }
 
-function stateLabel(state: string, seeding?: boolean) {
+function stateLabel(state: string, seeding: boolean | undefined, t: Translate) {
   if (state === 'active') {
-    return seeding ? 'Seeding' : 'Active';
+    return seeding ? t('Seeding') : t('Active');
   }
   if (state === 'inactive') {
-    return 'Stopped';
+    return t('Stopped');
   }
   if (state === 'loading') {
-    return 'Loading';
+    return t('Loading');
   }
   if (state === 'removed') {
-    return 'Removed';
+    return t('Removed');
   }
-  return state || 'Unknown';
+  return state || t('Unknown');
 }
 
 function stateColor(state: string): 'success' | 'default' | 'warning' | 'error' | 'info' {
@@ -80,6 +82,7 @@ export default function TorrentCard({
   isTorrentPage = false,
   locked = false
 }: TorrentCardProps) {
+  const { t } = useTranslation();
   const adminMode = useStore(adminmode);
   const dontStart = useStore(dontstart);
 
@@ -136,7 +139,9 @@ export default function TorrentCard({
     } catch (err) {
       pushToast(
         'error',
-        'Could not remove torrent: ' + (err instanceof Error ? err.message : 'connection error')
+        t('Could not remove torrent: {{error}}', {
+          error: err instanceof Error ? err.message : t('connection error')
+        })
       );
     } finally {
       endAction();
@@ -166,7 +171,9 @@ export default function TorrentCard({
     } catch (err) {
       pushToast(
         'error',
-        'Could not delete torrent: ' + (err instanceof Error ? err.message : 'connection error')
+        t('Could not delete torrent: {{error}}', {
+          error: err instanceof Error ? err.message : t('connection error')
+        })
       );
     } finally {
       endAction();
@@ -241,7 +248,7 @@ export default function TorrentCard({
                 <Chip
                   size="small"
                   variant="outlined"
-                  label={stateLabel(state, seeding)}
+                  label={stateLabel(state, seeding, t)}
                   color={stateColor(state)}
                 />
                 {onTorrentPage ? (
@@ -250,8 +257,8 @@ export default function TorrentCard({
                     color="text.secondary"
                     sx={{ whiteSpace: 'nowrap' }}
                   >
-                    {seeding === true ? '(Seeding) ' : ''}
-                    {fileSize(bytesmissing ?? 0)} R.
+                    {seeding === true ? `${t('(Seeding)')} ` : ''}
+                    {t('{{size}} remaining', { size: fileSize(bytesmissing ?? 0) })}
                   </Typography>
                 ) : null}
               </Stack>
@@ -296,7 +303,7 @@ export default function TorrentCard({
                 <LinearProgress
                   variant="determinate"
                   value={progress}
-                  aria-label="Torrent progress"
+                  aria-label={t('Torrent progress')}
                   sx={{ height: 6, borderRadius: 999 }}
                 />
                 <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between' }}>
@@ -304,11 +311,7 @@ export default function TorrentCard({
                     {fileSize(bytescompleted ?? 0)} / {fileSize(length ?? 0)}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {progress.toLocaleString('en-US', {
-                      maximumFractionDigits: 2,
-                      minimumFractionDigits: 2
-                    })}{' '}
-                    %
+                    {formatNumber(progress, 2)} %
                   </Typography>
                 </Stack>
               </Stack>
@@ -328,7 +331,7 @@ export default function TorrentCard({
               disabled={busy}
               onClick={() => setConfirmAction('remove')}
             >
-              Remove
+              {t('Remove')}
             </Button>
           ) : state === 'removed' ? (
             <Button
@@ -338,7 +341,7 @@ export default function TorrentCard({
               disabled={busy}
               onClick={() => setConfirmAction('delete')}
             >
-              Delete
+              {t('Delete')}
             </Button>
           ) : null}
 
@@ -347,9 +350,9 @@ export default function TorrentCard({
               size="small"
               color="inherit"
               disabled
-              startIcon={<CircularProgress size={16} aria-label="Loading" />}
+              startIcon={<CircularProgress size={16} aria-label={t('Loading')} />}
             >
-              Loading
+              {t('Loading')}
             </Button>
           ) : state === 'active' ? (
             <Button
@@ -358,7 +361,7 @@ export default function TorrentCard({
               startIcon={<PauseCircleOutlineRoundedIcon />}
               onClick={stopTorrent}
             >
-              Stop
+              {t('Stop')}
             </Button>
           ) : state === 'removed' ? (
             <Button
@@ -367,7 +370,7 @@ export default function TorrentCard({
               startIcon={<AddCircleOutlineRoundedIcon />}
               onClick={addTorrent}
             >
-              Add
+              {t('Add')}
             </Button>
           ) : state === 'inactive' ? (
             <Button
@@ -376,7 +379,7 @@ export default function TorrentCard({
               startIcon={<PlayCircleOutlineRoundedIcon />}
               onClick={startTorrent}
             >
-              Start
+              {t('Start')}
             </Button>
           ) : null}
 
@@ -388,7 +391,7 @@ export default function TorrentCard({
               onClick={toggleLock}
               aria-pressed={locked}
             >
-              {locked ? 'Locked' : 'Unlocked'}
+              {locked ? t('Locked') : t('Unlocked')}
             </Button>
           ) : (
             <Button
@@ -397,7 +400,7 @@ export default function TorrentCard({
               startIcon={<ArrowForwardRoundedIcon />}
               onClick={() => slocation.goto(`/torrent/${encodeURIComponent(infohash)}`)}
             >
-              View
+              {t('View')}
             </Button>
           )}
         </CardActions>
@@ -405,9 +408,9 @@ export default function TorrentCard({
 
       <ConfirmDialog
         open={confirmAction === 'remove'}
-        title="Remove torrent"
-        message="Remove this torrent from the client? Downloaded data is kept."
-        confirmLabel="Remove"
+        title={t('Remove torrent')}
+        message={t('Remove this torrent from the client? Downloaded data is kept.')}
+        confirmLabel={t('Remove')}
         busy={busy}
         onCancel={() => {
           if (!busyRef.current) {
@@ -421,9 +424,9 @@ export default function TorrentCard({
       />
       <ConfirmDialog
         open={confirmAction === 'delete'}
-        title="Delete torrent"
-        message="Delete this torrent and all downloaded data? This cannot be undone."
-        confirmLabel="Delete"
+        title={t('Delete torrent')}
+        message={t('Delete this torrent and all downloaded data? This cannot be undone.')}
+        confirmLabel={t('Delete')}
         busy={busy}
         onCancel={() => {
           if (!busyRef.current) {

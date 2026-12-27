@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { Card, ListItemButton, Stack, Typography } from '@mui/material';
 import Page from '../components/Page';
+import { useTranslation } from '../i18n';
 import { adminmode, isAdmin, Send, torrentsforuser } from '../partials/core';
 import slocation from '../slocation';
 import { useStore } from '../useStore';
 
 export default function User() {
+  const { t } = useTranslation();
   const location = useStore(slocation);
   const admin = useStore(isAdmin);
   const torrents = useStore(torrentsforuser);
@@ -28,7 +30,10 @@ export default function User() {
   }, [admin, username]);
 
   return (
-    <Page title={`User: ${username}`} description="Torrents owned by this user.">
+    <Page
+      title={t('User: {{username}}', { username })}
+      description={t('Torrents owned by this user.')}
+    >
       {Array.isArray(torrents) && torrents.length > 0 ? (
         <Stack spacing={1.5}>
           {torrents.map((trnt) => (
@@ -50,7 +55,7 @@ export default function User() {
         </Stack>
       ) : (
         <Typography variant="h5" color="error" sx={{ textAlign: 'center', py: 4 }}>
-          User owns no Torrents
+          {t('User owns no Torrents')}
         </Typography>
       )}
     </Page>

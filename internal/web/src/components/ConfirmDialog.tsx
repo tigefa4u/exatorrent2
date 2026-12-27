@@ -6,6 +6,7 @@ import {
   DialogContentText,
   DialogTitle
 } from '@mui/material';
+import { useTranslation } from '../i18n';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -21,11 +22,12 @@ export default function ConfirmDialog({
   open,
   title,
   message,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   busy = false,
   onCancel,
   onConfirm
 }: ConfirmDialogProps) {
+  const { t } = useTranslation();
   return (
     <Dialog open={open} onClose={busy ? undefined : onCancel} maxWidth="xs" fullWidth>
       <DialogTitle>{title}</DialogTitle>
@@ -34,10 +36,10 @@ export default function ConfirmDialog({
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onCancel} disabled={busy}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button onClick={onConfirm} variant="contained" color="error" disabled={busy}>
-          {confirmLabel}
+          {confirmLabel ?? t('Confirm')}
         </Button>
       </DialogActions>
     </Dialog>

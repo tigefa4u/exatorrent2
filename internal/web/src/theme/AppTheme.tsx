@@ -1,6 +1,9 @@
 import * as React from 'react';
+import { enUS, idID } from '@mui/material/locale';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import type { ThemeOptions } from '@mui/material/styles';
+import { language as languageStore } from '../i18n';
+import { useStore } from '../useStore';
 import { inputsCustomizations } from './customizations/inputs';
 import { dataDisplayCustomizations } from './customizations/dataDisplay';
 import { feedbackCustomizations } from './customizations/feedback';
@@ -19,7 +22,9 @@ interface AppThemeProps {
 
 export default function AppTheme(props: AppThemeProps) {
   const { children, disableCustomTheme, themeComponents } = props;
+  const language = useStore(languageStore);
   const theme = React.useMemo(() => {
+    const locale = language === 'id' ? idID : enUS;
     return disableCustomTheme
       ? {}
       : createTheme({
@@ -40,8 +45,8 @@ export default function AppTheme(props: AppThemeProps) {
             ...surfacesCustomizations,
             ...themeComponents,
           },
-        });
-  }, [disableCustomTheme, themeComponents]);
+        }, locale);
+  }, [disableCustomTheme, themeComponents, language]);
   if (disableCustomTheme) {
     return <React.Fragment>{children}</React.Fragment>;
   }

@@ -1,4 +1,5 @@
 import { LinearProgress, Stack, Typography } from '@mui/material';
+import { formatNumber, useTranslation } from '../i18n';
 import { fileSize, progressPercent, safeNumber } from '../partials/core';
 
 export interface ProgStatProps {
@@ -8,6 +9,7 @@ export interface ProgStatProps {
 }
 
 export default function ProgStat({ bytescompleted, length, offset }: ProgStatProps) {
+  const { t } = useTranslation();
   const progress = progressPercent(bytescompleted, length);
 
   return (
@@ -15,7 +17,7 @@ export default function ProgStat({ bytescompleted, length, offset }: ProgStatPro
       <LinearProgress
         variant="determinate"
         value={progress}
-        aria-label="File progress"
+        aria-label={t('File progress')}
         sx={{ height: 6, borderRadius: 999 }}
       />
       <Stack
@@ -24,13 +26,11 @@ export default function ProgStat({ bytescompleted, length, offset }: ProgStatPro
         sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}
       >
         <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
-          {fileSize(bytescompleted)} / {fileSize(length)} (Off. {safeNumber(offset)})
+          {fileSize(bytescompleted)} / {fileSize(length)} (
+          {t('Offset {{offset}}', { offset: safeNumber(offset) })})
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-          {progress.toLocaleString('en-US', {
-            maximumFractionDigits: 2,
-            minimumFractionDigits: 2
-          })}{' '}
+          {formatNumber(progress, 2)}{' '}
           %
         </Typography>
       </Stack>

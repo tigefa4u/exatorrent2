@@ -30,6 +30,8 @@ import {
   Typography
 } from '@mui/material';
 import Page from '../components/Page';
+import { formatNumber, translateServerMessage, useTranslation } from '../i18n';
+import type { Translate } from '../i18n';
 import {
   adminmode,
   diskstats,
@@ -91,20 +93,20 @@ function MetricCard({ icon, label, value, caption, progress, loading }: MetricCa
   );
 }
 
-function torrentStateLabel(state: string, seeding?: boolean) {
+function torrentStateLabel(state: string, seeding: boolean | undefined, t: Translate) {
   if (state === 'active') {
-    return seeding ? 'Seeding' : 'Active';
+    return seeding ? t('Seeding') : t('Active');
   }
   if (state === 'inactive') {
-    return 'Stopped';
+    return t('Stopped');
   }
   if (state === 'loading') {
-    return 'Loading';
+    return t('Loading');
   }
   if (state === 'removed') {
-    return 'Removed';
+    return t('Removed');
   }
-  return state || 'Unknown';
+  return state || t('Unknown');
 }
 
 function torrentStateColor(state: string): 'success' | 'default' | 'warning' | 'error' | 'info' {
@@ -133,6 +135,7 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 export default function Dashboard() {
+  const { t } = useTranslation();
   const [addMode, setAddMode] = useState<AddMode>('magnet');
   const [torrentInput, setTorrentInput] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -210,7 +213,7 @@ export default function Dashboard() {
     if (addMode === 'magnet') {
       const value = torrentInput.trim();
       if (!value) {
-        setAddError('Enter a magnet link or infohash.');
+        setAddError(t('Enter a magnet link or infohash.'));
         return;
       }
       Send({
@@ -224,11 +227,11 @@ export default function Dashboard() {
     }
 
     if (!selectedFile) {
-      setAddError('Select a .torrent file first.');
+      setAddError(t('Select a .torrent file first.'));
       return;
     }
     if (selectedFile.size > 5242880) {
-      setAddError('Maximum torrent file size is 5 MB.');
+      setAddError(t('Maximum torrent file size is 5 MB.'));
       return;
     }
     setAdding(true);
@@ -241,7 +244,8 @@ export default function Dashboard() {
       }
       scheduleStreamRefresh();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not read torrent file';
+      const message =
+        err instanceof Error ? t(err.message) : t('Could not read torrent file');
       setAddError(message);
       pushToast('error', message);
     } finally {
@@ -254,7 +258,7 @@ export default function Dashboard() {
     setAddError('');
     if (file && file.size > 5242880) {
       setSelectedFile(null);
-      setAddError('Maximum torrent file size is 5 MB.');
+      setAddError(t('Maximum torrent file size is 5 MB.'));
       event.target.value = '';
       return;
     }
@@ -263,15 +267,15 @@ export default function Dashboard() {
 
   return (
     <Page
-      title="Dashboard"
-      description="Overview of your torrents and downloads."
+      title={t('Dashboard')}
+      description={t('Overview of your torrents and downloads.')}
       actions={
         <Button
           variant="outlined"
           startIcon={<SwapVertRoundedIcon />}
           onClick={() => slocation.goto('/torrents')}
         >
-          All torrents
+          {t('All torrents')}
         </Button>
       }
     >
@@ -280,10 +284,10 @@ export default function Dashboard() {
           <Stack spacing={2}>
             <Box>
               <Typography variant="h6" component="h2">
-                Add a torrent
+                {t('Add a torrent')}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                Add a magnet link, infohash, or a .torrent file (maximum 5 MB).
+                {t('Add a magnet link, infohash, or a .torrent file (maximum 5 MB).')}
               </Typography>
             </Box>
             <ToggleButtonGroup
@@ -291,7 +295,7 @@ export default function Dashboard() {
               exclusive
               size="small"
               fullWidth
-              aria-label="Torrent input type"
+              aria-label={t('Torrent input type')}
               onChange={(_event, value: AddMode | null) => {
                 if (value) {
                   setAddMode(value);
@@ -301,17 +305,17 @@ export default function Dashboard() {
             >
               <ToggleButton value="magnet">
                 <LinkRoundedIcon fontSize="small" sx={{ mr: 1 }} />
-                Magnet / Infohash
+                {t('Magnet / Infohash')}
               </ToggleButton>
               <ToggleButton value="file">
                 <UploadFileRoundedIcon fontSize="small" sx={{ mr: 1 }} />
-                Torrent file
+                {t('Torrent file')}
               </ToggleButton>
             </ToggleButtonGroup>
             {addMode === 'magnet' ? (
               <TextField
-                label="Magnet link or infohash"
-                placeholder="magnet:?xt=urn:btih:… or infohash"
+                label={t('Magnet link or infohash')}
+                placeholder={t('magnet:?xt=urn:btih:… or infohash')}
                 value={torrentInput}
                 onChange={(event) => setTorrentInput(event.target.value)}
                 onKeyDown={(event) => {
@@ -335,7 +339,7 @@ export default function Dashboard() {
                   startIcon={<UploadFileRoundedIcon />}
                   sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
                 >
-                  Choose .torrent file
+                  {t('Choose .torrent file')}
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -345,7 +349,9 @@ export default function Dashboard() {
                   />
                 </Button>
                 <Typography variant="body2" color="text.secondary" noWrap>
-                  {selectedFile ? `${selectedFile.name} (${fileSize(selectedFile.size)})` : 'No file selected'}
+                  {selectedFile
+                    ? `${selectedFile.name} (${fileSize(selectedFile.size)})`
+                    : t('No file selected')}
                 </Typography>
               </Stack>
             )}
@@ -362,7 +368,7 @@ export default function Dashboard() {
                     onChange={(event) => setDontStartPreference(!event.target.checked)}
                   />
                 }
-                label={<Typography variant="body2">Start after adding</Typography>}
+                label={<Typography variant="body2">{t('Start after adding')}</Typography>}
               />
               <Button
                 variant="contained"
@@ -370,7 +376,7 @@ export default function Dashboard() {
                 onClick={() => void handleAdd()}
                 disabled={adding}
               >
-                Add torrent
+                {t('Add torrent')}
               </Button>
             </Stack>
           </Stack>
@@ -386,24 +392,29 @@ export default function Dashboard() {
       >
         <MetricCard
           icon={<SwapVertRoundedIcon fontSize="small" />}
-          label="Torrents"
+          label={t('Torrents')}
           value={String(totalCount)}
-          caption={`${activeCount} active${seedingCount > 0 ? ` · ${seedingCount} seeding` : ''}`}
+          caption={`${t('{{count}} active', { count: activeCount })}${
+            seedingCount > 0 ? ` · ${t('{{count}} seeding', { count: seedingCount })}` : ''
+          }`}
           loading={loading}
         />
         <MetricCard
           icon={<CloudDownloadRoundedIcon fontSize="small" />}
-          label="Downloaded"
+          label={t('Downloaded')}
           value={fileSize(totalCompleted)}
-          caption={`of ${fileSize(totalLength)}`}
+          caption={t('of {{size}}', { size: fileSize(totalLength) })}
           progress={overallProgress}
           loading={loading}
         />
         <MetricCard
           icon={<StorageRoundedIcon fontSize="small" />}
-          label="Disk used"
-          value={`${diskPercent.toFixed(1)}%`}
-          caption={`${fileSize(disk.used)} of ${fileSize(disk.total)}`}
+          label={t('Disk used')}
+          value={`${formatNumber(diskPercent, 1)}%`}
+          caption={t('{{used}} of {{total}}', {
+            used: fileSize(disk.used),
+            total: fileSize(disk.total)
+          })}
           progress={diskPercent}
           loading={disk.total === 0}
         />
@@ -411,16 +422,18 @@ export default function Dashboard() {
           <>
             <MetricCard
               icon={<SpeedRoundedIcon fontSize="small" />}
-              label="Server CPU"
-              value={`${safeNumber(machine.cpucycles).toFixed(1)}%`}
-              caption={`${safeNumber(machine.goroutines)} goroutines`}
+              label={t('Server CPU')}
+              value={`${formatNumber(safeNumber(machine.cpucycles), 1)}%`}
+              caption={t('{{count}} goroutines', {
+                count: safeNumber(machine.goroutines)
+              })}
               progress={safeNumber(machine.cpucycles)}
             />
             <MetricCard
               icon={<MemoryRoundedIcon fontSize="small" />}
-              label="Server memory"
-              value={`${safeNumber(machine.mempercent).toFixed(1)}%`}
-              caption={`Go memory ${fileSize(machine.gomem)}`}
+              label={t('Server memory')}
+              value={`${formatNumber(safeNumber(machine.mempercent), 1)}%`}
+              caption={t('Go memory {{size}}', { size: fileSize(machine.gomem) })}
               progress={safeNumber(machine.mempercent)}
             />
           </>
@@ -434,10 +447,10 @@ export default function Dashboard() {
           sx={{ px: 2, py: 1.5, alignItems: 'center', justifyContent: 'space-between' }}
         >
           <Typography variant="h6" component="h2">
-            Recent torrents
+            {t('Recent torrents')}
           </Typography>
           <Button size="small" onClick={() => slocation.goto('/torrents')}>
-            View all
+            {t('View all')}
           </Button>
         </Stack>
         <Divider />
@@ -448,7 +461,9 @@ export default function Dashboard() {
           </Stack>
         ) : torrents.length === 0 ? (
           <Alert severity="info" sx={{ m: 2 }}>
-            {errorState.msg || 'No torrents yet. Add a magnet link, infohash, or .torrent file above.'}
+            {errorState.msg
+              ? translateServerMessage(errorState.msg)
+              : t('No torrents yet. Add a magnet link, infohash, or .torrent file above.')}
           </Alert>
         ) : (
           <List disablePadding>
@@ -475,7 +490,7 @@ export default function Dashboard() {
                         </Typography>
                         <Chip
                           size="small"
-                          label={torrentStateLabel(torrent.state, torrent.seeding)}
+                          label={torrentStateLabel(torrent.state, torrent.seeding, t)}
                           color={torrentStateColor(torrent.state)}
                         />
                       </Stack>
@@ -485,7 +500,7 @@ export default function Dashboard() {
                           {fileSize(torrent.bytescompleted)} / {fileSize(torrent.length)}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {percent.toFixed(2)}%
+                          {formatNumber(percent, 2)}%
                         </Typography>
                       </Stack>
                     </Stack>

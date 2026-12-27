@@ -1,8 +1,10 @@
 import { Alert, Snackbar, Stack } from '@mui/material';
+import { translateServerMessage, useTranslation } from '../i18n';
 import { dismissToast, toasts } from '../partials/core';
 import { useStore } from '../useStore';
 
 export default function Toasts() {
+  const { language } = useTranslation();
   const list = useStore(toasts);
 
   return (
@@ -37,7 +39,7 @@ export default function Toasts() {
             onClose={() => dismissToast(toast.id)}
             sx={{ width: '100%', boxShadow: 6 }}
           >
-            {toast.message}
+            {translateServerMessage(toast.message, language)}
           </Alert>
         ))}
       </Stack>

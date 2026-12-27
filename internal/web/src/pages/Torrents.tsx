@@ -11,10 +11,12 @@ import {
 } from '@mui/material';
 import Page from '../components/Page';
 import TorrentCard from '../components/TorrentCard';
+import { translateServerMessage, useTranslation } from '../i18n';
 import { adminmode, downloadslist, isAdmin, Send, terrormsg } from '../partials/core';
 import { useStore } from '../useStore';
 
 export default function Torrents() {
+  const { t } = useTranslation();
   const admin = useStore(isAdmin);
   const adminMode = useStore(adminmode);
   const list = useStore(downloadslist);
@@ -63,8 +65,8 @@ export default function Torrents() {
   return (
     <Box sx={{ maxWidth: 900, mx: 'auto', width: '100%' }}>
       <Page
-        title="Torrents"
-        description="Manage your torrents and their download progress."
+        title={t('Torrents')}
+        description={t('Manage your torrents and their download progress.')}
       >
         <Box>
           {admin ? (
@@ -76,10 +78,10 @@ export default function Torrents() {
               >
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="subtitle2" component="p">
-                    Admin mode
+                    {t('Admin mode')}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    Show torrents owned by every user.
+                    {t('Show torrents owned by every user.')}
                   </Typography>
                 </Box>
                 <FormControlLabel
@@ -88,10 +90,10 @@ export default function Torrents() {
                     <Switch
                       checked={adminMode}
                       onChange={(event) => adminmode.set(event.target.checked)}
-                      slotProps={{ input: { 'aria-label': 'Admin mode' } }}
+                      slotProps={{ input: { 'aria-label': t('Admin mode') } }}
                     />
                   }
-                  label={<Typography variant="body2">Enabled</Typography>}
+                  label={<Typography variant="body2">{t('Enabled')}</Typography>}
                 />
               </Stack>
             </Paper>
@@ -99,15 +101,15 @@ export default function Torrents() {
 
           {!list.has ? (
             <Stack spacing={1.5} sx={{ alignItems: 'center', py: 6 }}>
-              <CircularProgress size={28} aria-label="Loading torrents" />
-              <Typography color="text.secondary">Loading torrents…</Typography>
+              <CircularProgress size={28} aria-label={t('Loading torrents')} />
+              <Typography color="text.secondary">{t('Loading torrents…')}</Typography>
             </Stack>
           ) : errorState.has ? (
             <Alert severity={errorState.msg === 'No Torrents' ? 'info' : 'error'}>
-              {errorState.msg || 'No Torrents'}
+              {translateServerMessage(errorState.msg) || t('No Torrents')}
             </Alert>
           ) : torrents.length === 0 ? (
-            <Alert severity="info">No torrents</Alert>
+            <Alert severity="info">{t('No torrents')}</Alert>
           ) : (
             torrents.map((dl) => (
               <TorrentCard

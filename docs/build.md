@@ -117,5 +117,8 @@ app-linux-*`) and the Docker build remain statically linked for distribution.
 * The web client uses React 19, Material UI 9.6, Emotion, and the official
   Material UI dashboard/sign-in template theme. `npm run build` bundles it with
   esbuild, `npm run check` runs `tsc --noEmit`, and `npm run test` runs the
-  Vitest suite (store, theme color mode, auth flow, WebSocket protocol, and
-  sign-in validation).
+  Vitest suite (store, theme color mode, auth flow, WebSocket protocol,
+  sign-in validation, and localization).
+* English/Indonesian UI strings live in `internal/web/src/i18n/`; the
+  language selector also switches the Material UI locale between `idID` and the
+  default English locale.

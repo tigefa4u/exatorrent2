@@ -30,6 +30,7 @@ import Page from '../components/Page';
 import ProgStat from '../components/ProgStat';
 import Section from '../components/Section';
 import TorrentCard from '../components/TorrentCard';
+import { formatDate, formatNumber, useTranslation } from '../i18n';
 import {
   adminmode,
   apiFileUrl,
@@ -67,6 +68,7 @@ function pathnameInfohash(pathname: string) {
 }
 
 export default function Torrent() {
+  const { t } = useTranslation();
   const location = useStore(slocation);
   const infohash = pathnameInfohash(location.pathname ?? '/');
 
@@ -210,7 +212,7 @@ export default function Torrent() {
       return;
     }
     if (file.size > 5242880) {
-      setTrackerError('Error: Maximum Tracker File Size is 5MB');
+      setTrackerError(t('Error: Maximum Tracker File Size is 5MB'));
       input.value = '';
       return;
     }
@@ -229,7 +231,7 @@ export default function Torrent() {
       });
     };
     reader.onerror = () => {
-      setTrackerError('Could not read the tracker file');
+      setTrackerError(t('Could not read the tracker file'));
     };
     reader.readAsBinaryString(file);
     input.value = '';
@@ -260,7 +262,9 @@ export default function Torrent() {
     } catch (err) {
       pushToast(
         'error',
-        'Could not abandon torrent: ' + (err instanceof Error ? err.message : 'connection error')
+        t('Could not abandon torrent: {{error}}', {
+          error: err instanceof Error ? err.message : t('connection error')
+        })
       );
     } finally {
       abandoningRef.current = false;
@@ -293,7 +297,9 @@ export default function Torrent() {
     } catch (err) {
       pushToast(
         'error',
-        'Could not delete file: ' + (err instanceof Error ? err.message : 'connection error')
+        t('Could not delete file: {{error}}', {
+          error: err instanceof Error ? err.message : t('connection error')
+        })
       );
     } finally {
       deletingPathRef.current = '';
@@ -308,37 +314,36 @@ export default function Torrent() {
   const displayHash = torrentInfo.infohash || infohash;
 
   const statRows: Array<[string, string | number]> = [
-    ['Total Peers', safeNumber(stats.TotalPeers)],
-    ['Pending Peers', safeNumber(stats.PendingPeers)],
-    ['Active Peers', safeNumber(stats.ActivePeers)],
-    ['Connected Seeders', safeNumber(stats.ConnectedSeeders)],
-    ['Half Open Peers', safeNumber(stats.HalfOpenPeers)],
-    ['Written', fileSize(stats.BytesWritten)],
-    ['WrittenData', fileSize(stats.BytesWrittenData)],
-    ['Read', fileSize(stats.BytesRead)],
-    ['ReadData', fileSize(stats.BytesReadData)],
-    ['ReadUsefulData', fileSize(stats.BytesReadUsefulData)],
+    [t('Total Peers'), formatNumber(safeNumber(stats.TotalPeers))],
+    [t('Pending Peers'), formatNumber(safeNumber(stats.PendingPeers))],
+    [t('Active Peers'), formatNumber(safeNumber(stats.ActivePeers))],
+    [t('Connected Seeders'), formatNumber(safeNumber(stats.ConnectedSeeders))],
+    [t('Half Open Peers'), formatNumber(safeNumber(stats.HalfOpenPeers))],
+    [t('Written'), fileSize(stats.BytesWritten)],
+    [t('WrittenData'), fileSize(stats.BytesWrittenData)],
+    [t('Read'), fileSize(stats.BytesRead)],
+    [t('ReadData'), fileSize(stats.BytesReadData)],
+    [t('ReadUsefulData'), fileSize(stats.BytesReadUsefulData)],
     [
-      'Seed Ratio',
-      seedRatio.toLocaleString('en-US', {
-        maximumFractionDigits: 5,
-        minimumFractionDigits: 5
-      })
+      t('Seed Ratio'),
+      formatNumber(seedRatio, 5)
     ],
-    ['Chunks Written', safeNumber(stats.ChunksWritten)],
-    ['Chunks Read', safeNumber(stats.ChunksRead)],
-    ['Chunks Read Useful', safeNumber(stats.ChunksReadUseful)],
-    ['Chunks Read Wasted', safeNumber(stats.ChunksReadWasted)],
-    ['Metadata Chunks Read', safeNumber(stats.MetadataChunksRead)],
-    ['Piece Dirtied Good', safeNumber(stats.PiecesDirtiedGood)],
-    ['Piece Dirtied Bad', safeNumber(stats.PiecesDirtiedBad)]
+    [t('Chunks Written'), formatNumber(safeNumber(stats.ChunksWritten))],
+    [t('Chunks Read'), formatNumber(safeNumber(stats.ChunksRead))],
+    [t('Chunks Read Useful'), formatNumber(safeNumber(stats.ChunksReadUseful))],
+    [t('Chunks Read Wasted'), formatNumber(safeNumber(stats.ChunksReadWasted))],
+    [t('Metadata Chunks Read'), formatNumber(safeNumber(stats.MetadataChunksRead))],
+    [t('Piece Dirtied Good'), formatNumber(safeNumber(stats.PiecesDirtiedGood))],
+    [t('Piece Dirtied Bad'), formatNumber(safeNumber(stats.PiecesDirtiedBad))]
   ];
 
   return (
     <Box sx={{ maxWidth: 900, mx: 'auto', width: '100%' }}>
       <Page
         title={torrentInfo.name || 'Torrent'}
-        description={displayHash ? `Infohash ${displayHash}` : 'Torrent details'}
+        description={
+          displayHash ? t('Infohash {{hash}}', { hash: displayHash }) : t('Torrent details')
+        }
       >
         <Box>
           <TorrentCard
@@ -373,7 +378,7 @@ export default function Torrent() {
                   disabled={abandoning}
                   onClick={() => setAbandonConfirm({ mode: 'normal' })}
                 >
-                  Abandon
+                  {t('Abandon')}
                 </Button>
               ) : null}
               <Button
@@ -405,7 +410,7 @@ export default function Torrent() {
 
           {showFileProgress ? (
             <Section
-              title="File Progress"
+              title={t('File Progress')}
               icon={<InsertDriveFileRoundedIcon color="action" />}
               expanded={fileProgressOpen}
               onExpandedChange={handleFileProgressChange}
@@ -444,20 +449,20 @@ export default function Torrent() {
                         </Typography>
                       </ButtonBase>
                       {file.priority === 1 ? (
-                        <Tooltip title="Stop this file">
+                          <Tooltip title={t('Stop this file')}>
                           <IconButton
                             size="small"
-                            aria-label={`Stop file ${file.displaypath}`}
+                              aria-label={t('Stop file {{path}}', { path: file.displaypath })}
                             onClick={() => toggleFile(file, 'stopfile')}
                           >
                             <PauseCircleOutlineRoundedIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
                       ) : file.priority === 0 ? (
-                        <Tooltip title="Start this file">
+                          <Tooltip title={t('Start this file')}>
                           <IconButton
                             size="small"
-                            aria-label={`Start file ${file.displaypath}`}
+                              aria-label={t('Start file {{path}}', { path: file.displaypath })}
                             onClick={() => toggleFile(file, 'startfile')}
                           >
                             <PlayCircleOutlineRoundedIcon fontSize="small" />
@@ -477,7 +482,7 @@ export default function Torrent() {
           ) : null}
 
           <Section
-            title="Browse Files"
+            title={t('Browse Files')}
             icon={<FolderRoundedIcon color="action" />}
             expanded={browseFilesOpen}
             onExpandedChange={handleBrowseFilesChange}
@@ -525,12 +530,12 @@ export default function Torrent() {
                     }}
                   >
                     <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
-                      {file.isdir ? 'Directory' : fileSize(file.size)}
+                      {file.isdir ? t('Directory') : fileSize(file.size)}
                     </Typography>
                     <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                       {file.isdir ? (
                         <>
-                          <Tooltip title="Download as zip">
+                          <Tooltip title={t('Download as zip')}>
                             <IconButton
                               component="a"
                               href={apiFileUrl('torrent', infohash, file.path ?? '', { dl: 'zip' })}
@@ -538,12 +543,12 @@ export default function Torrent() {
                               rel="noopener noreferrer"
                               download
                               size="small"
-                              aria-label={`Download ${file.name} as zip`}
+                              aria-label={t('Download {{name}} as zip', { name: file.name })}
                             >
                               <FolderZipRoundedIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
-                          <Tooltip title="Download as tar">
+                          <Tooltip title={t('Download as tar')}>
                             <IconButton
                               component="a"
                               href={apiFileUrl('torrent', infohash, file.path ?? '', { dl: 'tar' })}
@@ -551,7 +556,7 @@ export default function Torrent() {
                               rel="noopener noreferrer"
                               download
                               size="small"
-                              aria-label={`Download ${file.name} as tar`}
+                              aria-label={t('Download {{name}} as tar', { name: file.name })}
                             >
                               <ArchiveRoundedIcon fontSize="small" />
                             </IconButton>
@@ -559,12 +564,12 @@ export default function Torrent() {
                         </>
                       ) : null}
                       {state === 'removed' ? (
-                        <Tooltip title="Delete file">
+                        <Tooltip title={t('Delete file')}>
                           <span>
                             <IconButton
                               size="small"
                               color="error"
-                              aria-label={`Delete ${file.path}`}
+                              aria-label={t('Delete {{path}}', { path: file.path })}
                               disabled={deletingPath !== ''}
                               onClick={() => setDeleteConfirmPath(file.path)}
                             >
@@ -582,7 +587,7 @@ export default function Torrent() {
 
           {showStats ? (
             <Section
-              title="Stats"
+              title={t('Stats')}
               icon={<BarChartRoundedIcon color="action" />}
               expanded={statsOpen}
               onExpandedChange={handleStatsChange}
@@ -614,7 +619,7 @@ export default function Torrent() {
 
           {admin ? (
             <Section
-              title="Users who Own this Torrent"
+              title={t('Users who Own this Torrent')}
               icon={<PeopleRoundedIcon color="action" />}
               expanded={usersOpen}
               onExpandedChange={handleUsersChange}
@@ -637,11 +642,11 @@ export default function Torrent() {
                       >
                         {eachuser}
                       </Typography>
-                      <Tooltip title={`Remove ${eachuser}'s access`}>
+                      <Tooltip title={t('Remove user access')}>
                         <span>
                           <IconButton
                             size="small"
-                            aria-label={`Remove ${eachuser}'s access`}
+                            aria-label={t('Remove user access')}
                             disabled={abandoning}
                             onClick={() =>
                               setAbandonConfirm({ mode: 'admin', targetUser: eachuser })
@@ -659,7 +664,7 @@ export default function Torrent() {
           ) : null}
 
           <Section
-            title="Misc"
+            title={t('Misc')}
             icon={<SettingsRoundedIcon color="action" />}
             expanded={miscOpen}
             onExpandedChange={handleMiscChange}
@@ -673,7 +678,7 @@ export default function Torrent() {
                     color="text.secondary"
                     sx={{ textAlign: 'center', wordBreak: 'break-all' }}
                   >
-                    Added at {times.addedat}
+                    {t('Added at {{time}}', { time: formatDate(times.addedat) })}
                   </Typography>
                   {state === 'active' ? (
                     <Typography
@@ -681,7 +686,7 @@ export default function Torrent() {
                       color="text.secondary"
                       sx={{ textAlign: 'center', wordBreak: 'break-all' }}
                     >
-                      Started At {times.startedat}
+                      {t('Started At {{time}}', { time: formatDate(times.startedat) })}
                     </Typography>
                   ) : null}
                   <Button
@@ -691,7 +696,7 @@ export default function Torrent() {
                     fullWidth
                     sx={{ maxWidth: 720 }}
                   >
-                    Add Trackers (List)
+                    {t('Add Trackers (List)')}
                     <input type="file" accept=".txt" hidden onChange={readTracker} />
                   </Button>
                   {trackerError ? (
@@ -711,7 +716,7 @@ export default function Torrent() {
                       });
                     }}
                   >
-                    Download Torrent File
+                    {t('Download Torrent File')}
                   </Button>
                 </>
               ) : null}
@@ -730,7 +735,7 @@ export default function Torrent() {
                       });
                     }}
                   >
-                    Allow Data Upload
+                    {t('Allow Data Upload')}
                   </Button>
                   <Button
                     variant="outlined"
@@ -745,7 +750,7 @@ export default function Torrent() {
                       });
                     }}
                   >
-                    Disallow Data Upload
+                    {t('Disallow Data Upload')}
                   </Button>
                   <Button
                     variant="outlined"
@@ -760,7 +765,7 @@ export default function Torrent() {
                       });
                     }}
                   >
-                    Allow Data Download
+                    {t('Allow Data Download')}
                   </Button>
                   <Button
                     variant="outlined"
@@ -775,7 +780,7 @@ export default function Torrent() {
                       });
                     }}
                   >
-                    Disallow Data Download
+                    {t('Disallow Data Download')}
                   </Button>
                 </Stack>
               ) : null}
@@ -786,13 +791,17 @@ export default function Torrent() {
 
       <ConfirmDialog
         open={abandonConfirm !== null}
-        title={abandonConfirm?.mode === 'admin' ? 'Remove user access' : 'Abandon torrent'}
+        title={
+          abandonConfirm?.mode === 'admin' ? t('Remove user access') : t('Abandon torrent')
+        }
         message={
           abandonConfirm?.mode === 'admin' && abandonConfirm.targetUser
-            ? `Remove ${abandonConfirm.targetUser}'s access to this torrent?`
-            : 'Abandon this torrent? You will lose access to it.'
+            ? t("Remove {{user}}'s access to this torrent?", {
+                user: abandonConfirm.targetUser
+              })
+            : t('Abandon this torrent? You will lose access to it.')
         }
-        confirmLabel={abandonConfirm?.mode === 'admin' ? 'Remove' : 'Abandon'}
+        confirmLabel={abandonConfirm?.mode === 'admin' ? t('Remove') : t('Abandon')}
         busy={abandoning}
         onCancel={() => {
           if (!abandoningRef.current) {
@@ -812,13 +821,15 @@ export default function Torrent() {
 
       <ConfirmDialog
         open={deleteConfirmPath !== null}
-        title="Delete file"
+        title={t('Delete file')}
         message={
           deleteConfirmPath
-            ? `Delete "${deleteConfirmPath}" permanently? This cannot be undone.`
+            ? t('Delete "{{path}}" permanently? This cannot be undone.', {
+                path: deleteConfirmPath
+              })
             : ''
         }
-        confirmLabel="Delete"
+        confirmLabel={t('Delete')}
         busy={deletingPath !== ''}
         onCancel={() => {
           if (deletingPathRef.current === '') {

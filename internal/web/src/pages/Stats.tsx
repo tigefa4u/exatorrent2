@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Box, Divider, Stack, Typography } from '@mui/material';
 import Page from '../components/Page';
 import Section from '../components/Section';
+import { formatDate, formatNumber, useTranslation } from '../i18n';
 import {
   fileSize,
   hasMachinfo,
@@ -33,6 +34,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function Stats() {
+  const { t } = useTranslation();
   const admin = useStore(isAdmin);
   const hasInfo = useStore(hasMachinfo);
   const info = useStore(machinfo);
@@ -60,9 +62,9 @@ export default function Stats() {
       : (JSON.stringify(clientStatus, null, 2) ?? '');
 
   return (
-    <Page title="Stats">
+    <Page title={t('Stats')}>
       <Section
-        title="Device Info"
+        title={t('Device Info')}
         expanded={infoOpen}
         onExpandedChange={(expanded) => {
           setInfoOpen(expanded);
@@ -73,28 +75,28 @@ export default function Stats() {
       >
         {hasInfo ? (
           <Stack divider={<Divider flexItem />}>
-            <StatRow label="Arch" value={info.arch} />
-            <StatRow label="CPU Model" value={info.cpumodel} />
-            <StatRow label="Go Version" value={info.goversion} />
-            <StatRow label="Hostname" value={info.hostname} />
-            <StatRow label="CPU No" value={String(info.numbercpu)} />
-            <StatRow label="OS" value={info.os} />
-            <StatRow label="Platform" value={info.platform} />
+            <StatRow label={t('Arch')} value={info.arch} />
+            <StatRow label={t('CPU Model')} value={info.cpumodel} />
+            <StatRow label={t('Go Version')} value={info.goversion} />
+            <StatRow label={t('Hostname')} value={info.hostname} />
+            <StatRow label={t('CPU No')} value={String(info.numbercpu)} />
+            <StatRow label={t('OS')} value={info.os} />
+            <StatRow label={t('Platform')} value={info.platform} />
             <StatRow
-              label="Started at"
-              value={new Date(info.startedat).toLocaleString()}
+              label={t('Started at')}
+              value={formatDate(info.startedat)}
             />
-            <StatRow label="Total Mem" value={fileSize(info.totalmem)} />
+            <StatRow label={t('Total Mem')} value={fileSize(info.totalmem)} />
           </Stack>
         ) : (
           <Typography variant="body2" color="text.secondary">
-            Loading device information…
+            {t('Loading device information…')}
           </Typography>
         )}
       </Section>
 
       <Section
-        title="Device Stats"
+        title={t('Device Stats')}
         expanded={statsOpen}
         onExpandedChange={(expanded) => {
           setStatsOpen(expanded);
@@ -109,31 +111,31 @@ export default function Stats() {
               }
             : undefined
         }
-        refreshLabel="Refresh device stats"
+        refreshLabel={t('Refresh device stats')}
       >
         <Stack divider={<Divider flexItem />}>
-          <StatRow label="CPU Cycles" value={String(safeNumber(stats.cpucycles))} />
-          <StatRow label="Disk Free" value={fileSize(stats.diskfree)} />
+          <StatRow label={t('CPU Cycles')} value={formatNumber(safeNumber(stats.cpucycles))} />
+          <StatRow label={t('Disk Free')} value={fileSize(stats.diskfree)} />
           <StatRow
-            label="Disk Free(Bytes)"
+            label={t('Disk Free(Bytes)')}
             value={String(safeNumber(stats.diskfree))}
           />
           <StatRow
-            label="Disk Percent"
-            value={`${safeNumber(stats.diskpercent)} %`}
+            label={t('Disk Percent')}
+            value={`${formatNumber(safeNumber(stats.diskpercent))} %`}
           />
           <StatRow
-            label="Memory Percent"
-            value={`${safeNumber(stats.mempercent)} %`}
+            label={t('Memory Percent')}
+            value={`${formatNumber(safeNumber(stats.mempercent))} %`}
           />
-          <StatRow label="Go Mem" value={fileSize(stats.gomem)} />
-          <StatRow label="Go Mem(sys)" value={fileSize(stats.gomemsys)} />
-          <StatRow label="Goroutines" value={String(safeNumber(stats.goroutines))} />
+          <StatRow label={t('Go Mem')} value={fileSize(stats.gomem)} />
+          <StatRow label={t('Go Mem(sys)')} value={fileSize(stats.gomemsys)} />
+          <StatRow label={t('Goroutines')} value={formatNumber(safeNumber(stats.goroutines))} />
         </Stack>
       </Section>
 
       <Section
-        title="Torrent Client Status"
+        title={t('Torrent Client Status')}
         expanded={torcOpen}
         onExpandedChange={(expanded) => {
           setTorcOpen(expanded);
@@ -148,7 +150,7 @@ export default function Stats() {
               }
             : undefined
         }
-        refreshLabel="Refresh torrent client status"
+        refreshLabel={t('Refresh torrent client status')}
       >
         <Box
           sx={{

@@ -603,7 +603,10 @@ export let SocketHandler = (event: MessageEvent) => {
       break;
     case 'torrentinfostat':
       if (!(msg.data == null)) {
-        torctime.set({ addedat: new Date(msg.data?.AddedAt)?.toLocaleString(), startedat: new Date(msg.data?.StartedAt)?.toLocaleString() });
+        torctime.set({
+          addedat: msg.data?.AddedAt ?? '',
+          startedat: msg.data?.StartedAt ?? ''
+        });
       } else {
         torctime.set({ addedat: '', startedat: '' });
       }

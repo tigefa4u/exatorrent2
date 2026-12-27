@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
+import { setLanguage } from '../i18n';
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -33,6 +34,7 @@ beforeEach(() => {
   sessionStorage.clear();
   document.documentElement.removeAttribute('data-mui-color-scheme');
   document.documentElement.style.colorScheme = '';
+  setLanguage('en');
 });
 
 afterEach(() => {

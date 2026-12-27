@@ -24,6 +24,7 @@ import Page from '../components/Page';
 import Section from '../components/Section';
 import Useredit from '../components/Useredit';
 import type { UserType } from '../components/Useredit';
+import { formatDate, useTranslation } from '../i18n';
 import { isAdmin, Send, userconnlist, userlist } from '../partials/core';
 import slocation from '../slocation';
 import { useStore } from '../useStore';
@@ -42,6 +43,7 @@ function typenotostring(t: number): UserType {
 }
 
 export default function Users() {
+  const { t } = useTranslation();
   const admin = useStore(isAdmin);
   const connections = useStore(userconnlist);
   const users = useStore(userlist);
@@ -72,9 +74,9 @@ export default function Users() {
   };
 
   return (
-    <Page title="Users">
+    <Page title={t('Users')}>
       <Section
-        title="User Connections"
+        title={t('User Connections')}
         icon={<PeopleRoundedIcon fontSize="small" />}
         expanded={connOpen}
         onExpandedChange={(expanded) => {
@@ -90,11 +92,11 @@ export default function Users() {
               }
             : undefined
         }
-        refreshLabel="Refresh user connections"
+        refreshLabel={t('Refresh user connections')}
       >
         {connections.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
-            No connected users.
+            {t('No connected users.')}
           </Typography>
         ) : (
           <Stack spacing={1.5}>
@@ -107,13 +109,13 @@ export default function Users() {
                       {eachuser.isadmin === true ? ' (admin)' : ''}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      Connected at {new Date(eachuser.contime).toLocaleString()}
+                      {t('Connected at {{time}}', { time: formatDate(eachuser.contime) })}
                     </Typography>
                   </Box>
-                  <Tooltip title={`Kick ${eachuser.username}`}>
+                  <Tooltip title={t('Kick {{username}}', { username: eachuser.username })}>
                     <IconButton
                       size="small"
-                      aria-label={`Kick ${eachuser.username}`}
+                      aria-label={t('Kick {{username}}', { username: eachuser.username })}
                       onClick={() =>
                         Send({
                           command: 'kickuser',
@@ -133,7 +135,7 @@ export default function Users() {
       </Section>
 
       <Section
-        title="Manage Users"
+        title={t('Manage Users')}
         icon={<ManageAccountsRoundedIcon fontSize="small" />}
         expanded={manageOpen}
         onExpandedChange={(expanded) => {
@@ -149,11 +151,11 @@ export default function Users() {
               }
             : undefined
         }
-        refreshLabel="Refresh users"
+        refreshLabel={t('Refresh users')}
       >
         {users.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
-            No users found.
+            {t('No users found.')}
           </Typography>
         ) : (
           <Stack spacing={1.5}>
@@ -162,7 +164,7 @@ export default function Users() {
                 key={eachuser.Username}
                 username={eachuser.Username}
                 selected={typenotostring(eachuser.UserType)}
-                timestring={new Date(eachuser.CreatedAt).toLocaleString()}
+                timestring={formatDate(eachuser.CreatedAt)}
               />
             ))}
           </Stack>
@@ -170,7 +172,7 @@ export default function Users() {
       </Section>
 
       <Section
-        title="Add User"
+        title={t('Add User')}
         icon={<PersonAddRoundedIcon fontSize="small" />}
         expanded={addOpen}
         onExpandedChange={setAddOpen}
@@ -178,7 +180,7 @@ export default function Users() {
         <Stack spacing={2}>
           <TextField
             id="new-username"
-            label="Username"
+            label={t('Username')}
             name="username"
             value={newusername}
             onChange={(event) => setNewusername(event.target.value)}
@@ -188,7 +190,7 @@ export default function Users() {
           />
           <TextField
             id="new-password"
-            label="Password"
+            label={t('Password')}
             name="password"
             type={pwvisible ? 'text' : 'password'}
             value={newpassword}
@@ -201,7 +203,7 @@ export default function Users() {
                 endAdornment: (
                   <InputAdornment position="end">
                     <IconButton
-                      aria-label={pwvisible ? 'Hide password' : 'Show password'}
+                      aria-label={pwvisible ? t('Hide password') : t('Show password')}
                       onClick={() => setPwvisible((value) => !value)}
                       onMouseDown={(event) => event.preventDefault()}
                       edge="end"
@@ -219,21 +221,21 @@ export default function Users() {
             }}
           />
           <FormControl fullWidth size="small">
-            <InputLabel id="new-user-type-label">User type</InputLabel>
+              <InputLabel id="new-user-type-label">{t('User type')}</InputLabel>
             <Select
               labelId="new-user-type-label"
               id="new-user-type"
               value={newusertype}
-              label="User type"
+              label={t('User type')}
               onChange={(event) => setNewusertype(event.target.value as UserType)}
             >
-              <MenuItem value="user">User</MenuItem>
-              <MenuItem value="disabled">Disabled</MenuItem>
-              <MenuItem value="admin">Admin</MenuItem>
+              <MenuItem value="user">{t('User')}</MenuItem>
+              <MenuItem value="disabled">{t('Disabled')}</MenuItem>
+              <MenuItem value="admin">{t('Admin')}</MenuItem>
             </Select>
           </FormControl>
           <Button variant="contained" fullWidth onClick={addUser}>
-            Add User
+            {t('Add User')}
           </Button>
         </Stack>
       </Section>
