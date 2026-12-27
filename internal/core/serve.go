@@ -6,51 +6,131 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"mime"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/anacrolix/torrent"
+	"github.com/anacrolix/torrent/metainfo"
 )
 
-func TorrentServe(w http.ResponseWriter, r *http.Request) {
+const (
+	streamReadahead      = 4 << 20
+	maxConcurrentStreams = 8
+)
+
+var streamSemaphore = make(chan struct{}, maxConcurrentStreams)
+
+func parseTorrentRequest(r *http.Request) (metainfo.Hash, []string, bool) {
 	parts := strings.Split(r.URL.Path, "/")
-	if !(len(parts) > 4) {
+	if len(parts) <= 4 {
+		return metainfo.Hash{}, nil, false
+	}
+	ih, err := MetafromHex(parts[3])
+	if err != nil {
+		return metainfo.Hash{}, nil, false
+	}
+	return ih, parts, true
+}
+
+func cleanTorrentRelPath(p string) (string, bool) {
+	p = strings.TrimPrefix(p, "/")
+	if p == "" {
+		return "", true
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return "", false
+		}
+	}
+	return path.Clean(p), true
+}
+
+func cleanTorrentRelParts(parts []string) (string, bool) {
+	return cleanTorrentRelPath(strings.Join(parts, "/"))
+}
+
+func joinWithinRoot(root, rel string) (string, error) {
+	if rel == "" {
+		return root, nil
+	}
+	file := filepath.Join(root, filepath.FromSlash(rel))
+	relCheck, err := filepath.Rel(root, file)
+	if err != nil || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(os.PathSeparator)) || filepath.IsAbs(relCheck) {
+		return "", fmt.Errorf("path escapes torrent directory")
+	}
+	return file, nil
+}
+
+func authorizeTorrentAccess(w http.ResponseWriter, r *http.Request, ih metainfo.Hash, rel string) bool {
+	ihHex := ih.HexString()
+	if token := r.URL.Query().Get("token"); token != "" && downloadTokens.Validate(token, ih, rel) {
+		return true
+	}
+	if u, ut, _, err := sessionFromCookie(r); err == nil {
+		if ut == 1 {
+			return true
+		}
+		if ut == 0 && Engine.TUDb.HasUser(u, ihHex) {
+			return true
+		}
+	}
+	if u, p, ok := r.BasicAuth(); ok {
+		if ut, valid := Engine.UDb.Validate(u, p); valid {
+			if ut == 1 {
+				return true
+			}
+			if ut == 0 && Engine.TUDb.HasUser(u, ihHex) {
+				return true
+			}
+		}
+	}
+	http.Error(w, "404 Not Found", http.StatusNotFound)
+	return false
+}
+
+func TorrentServe(w http.ResponseWriter, r *http.Request) {
+	ih, parts, ok := parseTorrentRequest(r)
+	if !ok {
 		http.Error(w, "404 Not Found", http.StatusNotFound)
 		return
 	}
-	if Engine.LsDb.IsLocked(parts[3]) {
-		u, ut, _, err := authHelper(w, r)
-		if err != nil {
-			Err.Println(err)
-			http.Error(w, "404 Not Found", http.StatusNotFound)
-			return
-		}
-		if ut != 1 {
-			if ut == -1 {
-				http.Error(w, "404 Not Found", http.StatusNotFound)
-				return
-			}
-			if !Engine.TUDb.HasUser(u, parts[3]) {
-				http.Error(w, "404 Not Found", http.StatusNotFound)
-				return
-			}
-		}
+	ihHex := ih.HexString()
+	rel, ok := cleanTorrentRelParts(parts[4:])
+	if !ok {
+		http.Error(w, "404 Not Found", http.StatusNotFound)
+		return
 	}
+
+	locked, err := Engine.LsDb.IsLocked(ihHex)
+	if err != nil {
+		Err.Println("Error checking torrent lock state:", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	if locked && !authorizeTorrentAccess(w, r, ih, rel) {
+		return
+	}
+
+	root := filepath.Join(Dirconfig.TrntDir, ihHex)
+	file, err := joinWithinRoot(root, rel)
+	if err != nil {
+		http.Error(w, "404 Not Found", http.StatusNotFound)
+		return
+	}
+
 	if val := r.URL.Query().Get("dl"); val != "" {
-		file := filepath.Join(Dirconfig.TrntDir, filepath.Join(parts[3:]...))
-		if !strings.HasPrefix(file, filepath.Join(Dirconfig.TrntDir, parts[3])) {
+		info, serr := os.Stat(file)
+		if serr != nil {
 			http.Error(w, "404 Not Found", http.StatusNotFound)
 			return
 		}
-		info, err := os.Stat(file)
-		if err != nil {
-			http.Error(w, "404 Not Found", http.StatusNotFound)
-			return
-		} else if info.IsDir() {
+		if info.IsDir() {
 			if val == "tar" {
 				TarDir(file, w, path.Base(r.URL.Path))
 				return
@@ -60,41 +140,50 @@ func TorrentServe(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	http.StripPrefix("/api/torrent/", http.FileServer(http.Dir(Dirconfig.TrntDir))).ServeHTTP(w, r)
+
+	r2 := r.Clone(r.Context())
+	u := *r.URL
+	u.Path = "/" + rel
+	u.RawPath = ""
+	r2.URL = &u
+	http.FileServer(http.Dir(root)).ServeHTTP(w, r2)
 }
 
 func StreamFile(w http.ResponseWriter, r *http.Request) {
-	parts := strings.Split(r.URL.Path, "/")
-	if !(len(parts) > 4) {
+	ih, parts, ok := parseTorrentRequest(r)
+	if !ok {
 		http.Error(w, "404 Not Found", http.StatusNotFound)
 		return
 	}
-	if Engine.LsDb.IsLocked(parts[3]) {
-		u, ut, _, err := authHelper(w, r)
-		if err != nil {
-			Err.Println(err)
-			http.Error(w, "404 Not Found", http.StatusNotFound)
-			return
-		}
-		if ut != 1 {
-			if ut == -1 {
-				http.Error(w, "404 Not Found", http.StatusNotFound)
-				return
-			}
-			if !Engine.TUDb.HasUser(u, parts[3]) {
-				http.Error(w, "404 Not Found", http.StatusNotFound)
-				return
-			}
-		}
-	}
-	ih, err := MetafromHex(parts[3])
-	if err != nil {
-		Warn.Println(err)
+	rel, ok := cleanTorrentRelParts(parts[4:])
+	if !ok || rel == "" {
+		http.Error(w, "404 Not Found", http.StatusNotFound)
 		return
 	}
+	ihHex := ih.HexString()
+
+	locked, err := Engine.LsDb.IsLocked(ihHex)
+	if err != nil {
+		Err.Println("Error checking torrent lock state:", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	if locked && !authorizeTorrentAccess(w, r, ih, rel) {
+		return
+	}
+
+	select {
+	case streamSemaphore <- struct{}{}:
+		defer func() { <-streamSemaphore }()
+	default:
+		http.Error(w, "Too Many Concurrent Streams", http.StatusServiceUnavailable)
+		return
+	}
+
 	t, ok := Engine.Torc.Torrent(ih)
 	if !ok {
 		Warn.Println("Error fetching torrent of infohash ", ih, " from the client")
+		http.Error(w, "404 Not Found", http.StatusNotFound)
 		return
 	}
 
@@ -105,7 +194,7 @@ func StreamFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get File from Given Torrent
-	reqpath := strings.Join(parts[4:], "/")
+	reqpath := rel
 	var f *torrent.File
 	for _, file := range t.Files() {
 		if file.Path() == reqpath {
@@ -119,18 +208,21 @@ func StreamFile(w http.ResponseWriter, r *http.Request) {
 	}
 	filereader := f.NewReader()
 	defer filereader.Close()
-	filereader.SetReadahead(48 << 20)
+	filereader.SetReadahead(streamReadahead)
 	http.ServeContent(w, r, reqpath, time.Time{}, filereader)
 }
 
 func TarDir(dirpath string, w http.ResponseWriter, name string) {
-	w.Header().Set("Content-Type", "application/x-tar")
-	w.Header().Set("Content-disposition", `attachment; filename="`+name+`.tar"`)
-	w.WriteHeader(http.StatusOK)
-	tw := tar.NewWriter(w)
-	defer tw.Close()
+	tmp, err := os.CreateTemp("", "exatorrent-*.tar")
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	tw := tar.NewWriter(tmp)
 
-	_ = filepath.WalkDir(dirpath, func(p string, de fs.DirEntry, err error) error {
+	walkErr := filepath.WalkDir(dirpath, func(p string, de fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -168,16 +260,41 @@ func TarDir(dirpath string, w http.ResponseWriter, name string) {
 		}
 		return err
 	})
+	closeErr := tw.Close()
+	if walkErr != nil || closeErr != nil {
+		Warn.Println("TarDir error:", walkErr, closeErr)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	info, err := tmp.Stat()
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-tar")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name + ".tar"}))
+	w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+	w.WriteHeader(http.StatusOK)
+	if _, err := io.Copy(w, tmp); err != nil {
+		Warn.Println("TarDir write error:", err)
+	}
 }
 
 func ZipDir(dirpath string, w http.ResponseWriter, name string) {
-	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-disposition", `attachment; filename="`+name+`.zip"`)
-	w.WriteHeader(http.StatusOK)
-	zw := zip.NewWriter(w)
-	defer zw.Close()
+	tmp, err := os.CreateTemp("", "exatorrent-*.zip")
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	zw := zip.NewWriter(tmp)
 
-	_ = filepath.WalkDir(dirpath, func(p string, de fs.DirEntry, err error) error {
+	walkErr := filepath.WalkDir(dirpath, func(p string, de fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -222,5 +339,26 @@ func ZipDir(dirpath string, w http.ResponseWriter, name string) {
 		return err
 
 	})
-
+	closeErr := zw.Close()
+	if walkErr != nil || closeErr != nil {
+		Warn.Println("ZipDir error:", walkErr, closeErr)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	info, err := tmp.Stat()
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name + ".zip"}))
+	w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+	w.WriteHeader(http.StatusOK)
+	if _, err := io.Copy(w, tmp); err != nil {
+		Warn.Println("ZipDir write error:", err)
+	}
 }

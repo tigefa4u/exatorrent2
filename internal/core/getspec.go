@@ -20,14 +20,19 @@ func SpecfromURL(torrentURL string) (spec *torrent.TorrentSpec, reterr error) {
 		if r := recover(); r != nil {
 			reterr = fmt.Errorf("SpecfromURL: error loading spec from URL")
 		}
-		reterr = nil
 	}()
 
 	Info.Println("Adding Torrent from Torrent URL ", torrentURL)
 
 	torrentURL = strings.TrimSpace(torrentURL)
-	resp, reterr := http.Get(torrentURL)
-	if reterr != nil {
+	resp, err := httpClient.Get(torrentURL)
+	if err != nil {
+		reterr = err
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		reterr = fmt.Errorf("SpecfromURL: unexpected HTTP status %s", resp.Status)
 		return
 	}
 
@@ -35,11 +40,9 @@ func SpecfromURL(torrentURL string) (spec *torrent.TorrentSpec, reterr error) {
 	lr := io.LimitReader(resp.Body, 20971520) // 20MB
 	info, reterr := metainfo.Load(lr)
 	if reterr != nil {
-		_ = resp.Body.Close()
 		return
 	}
 	spec = torrent.TorrentSpecFromMetaInfo(info)
-	_ = resp.Body.Close()
 	return
 }
 
@@ -54,8 +57,11 @@ func SpecfromPath(path string) (spec *torrent.TorrentSpec, reterr error) {
 
 	fi, err := os.Stat(path)
 
-	if os.IsNotExist(err) {
-		return nil, fmt.Errorf("file doesn't exist")
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("file doesn't exist")
+		}
+		return nil, err
 	}
 
 	if fi.IsDir() {

@@ -7,33 +7,29 @@
     pwbox.type = pwvisible ? 'text' : 'password';
   }
   // Signing in
-  let exausername: string;
-  let exapassword: string;
-  import { Connect } from './core';
+  let exausername = '';
+  let exapassword = '';
+  import { SignIn } from './core';
   import { onMount } from 'svelte';
   onMount(() => {
-    let un = localStorage.getItem('exausername');
-    let pw = localStorage.getItem('exapassword');
-    if (un != '' && un != undefined && un != null) {
-      if (pw != '' && pw != undefined && pw != null) {
-        Connect();
-      } else {
-        return;
-      }
-    } else {
-      return;
+    const un = localStorage.getItem('exausername');
+    if (un) {
+      exausername = un;
     }
   });
-  function signIn() {
+  async function signIn() {
     if (exausername != '' && exausername != undefined && exausername != null) {
       if (exapassword != '' && exapassword != undefined && exapassword != null) {
         if (!(exausername.length > 5) || !(exapassword.length > 5)) {
           alert('Invalid Credentials');
           return;
         }
-        localStorage.setItem('exausername', exausername);
-        localStorage.setItem('exapassword', exapassword);
-        Connect();
+        try {
+          await SignIn(exausername, exapassword);
+          exapassword = '';
+        } catch (err) {
+          alert('Error Authenticating');
+        }
       } else {
         alert('Password Field Cannot be Empty');
         return;

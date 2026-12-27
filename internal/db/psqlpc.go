@@ -2,10 +2,13 @@ package db
 
 import (
 	"context"
+	"errors"
 
+	g "github.com/anacrolix/generics"
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/anacrolix/torrent/storage"
-	"github.com/jackc/pgx/v4/pgxpool"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type psqlPieceCompletion struct {
@@ -13,7 +16,7 @@ type psqlPieceCompletion struct {
 }
 
 func NewPsqlPieceCompletion(databaseurl string) (ret *psqlPieceCompletion, err error) {
-	db, err := pgxpool.Connect(context.Background(), databaseurl)
+	db, err := openPsqlPool(databaseurl)
 	if err != nil {
 		return
 	}
@@ -29,14 +32,23 @@ func NewPsqlPieceCompletion(databaseurl string) (ret *psqlPieceCompletion, err e
 }
 
 func (me *psqlPieceCompletion) Get(pk metainfo.PieceKey) (c storage.Completion, err error) {
-	if me.db.QueryRow(context.Background(), `select complete from pcomp where infohash=$1 and pindex=$2;`, pk.InfoHash.HexString(), pk.Index).Scan(&c.Complete) == nil {
+	err = me.db.QueryRow(context.Background(), `select complete from pcomp where infohash=$1 and pindex=$2;`, pk.InfoHash.HexString(), pk.Index).Scan(&c.Complete)
+	if err == nil {
 		c.Ok = true
+		return c, nil
 	}
-	return
+	if errors.Is(err, pgx.ErrNoRows) {
+		return c, nil
+	}
+	return c, err
 }
 
-func (me *psqlPieceCompletion) Set(pk metainfo.PieceKey, b bool) (err error) {
-	_, err = me.db.Exec(context.Background(), `insert into pcomp (infohash,pindex,complete) values ($1,$2,$3) on conflict (infohash,pindex) do update set complete=$3;`, pk.InfoHash.HexString(), pk.Index, b)
+func (me *psqlPieceCompletion) Set(pk metainfo.PieceKey, complete g.Option[bool]) (err error) {
+	if !complete.Ok {
+		_, err = me.db.Exec(context.Background(), `delete from pcomp where infohash=$1 and pindex=$2;`, pk.InfoHash.HexString(), pk.Index)
+		return
+	}
+	_, err = me.db.Exec(context.Background(), `insert into pcomp (infohash,pindex,complete) values ($1,$2,$3) on conflict (infohash,pindex) do update set complete=$3;`, pk.InfoHash.HexString(), pk.Index, complete.Value)
 	return
 }
 

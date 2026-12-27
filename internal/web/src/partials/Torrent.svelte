@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { Send, adminmode, torrentstats, isAdmin, usersfortorrent, torctime, torrentinfo, fileSize, fsdirinfo, torrentfiles, fileviewpath, fileviewinfohash, istrntlocked } from './core';
-  import slocation from 'slocation';
+  import { Send, adminmode, torrentstats, isAdmin, usersfortorrent, torctime, torrentinfo, fileSize, fsdirinfo, torrentfiles, fileviewpath, fileviewinfohash, istrntlocked, safeNumber, safeRatio, apiFileUrl, WaitForTorrentAction, pushToast } from './core';
+  import slocation from '../slocation';
   import TorrentCard from './TorrentCard.svelte';
   import type { DlObject } from './core';
   import ProgStat from './ProgStat.svelte';
@@ -27,17 +27,30 @@
   let firsttimetis = true;
   let trackerfilestring = '';
   let trckrfileinput: HTMLInputElement;
+  let seedRatio = 0;
+  let abandoning = false;
+  let deletingPath = '';
+
+  $: seedRatio = safeRatio($torrentstats?.BytesWrittenData, $torrentstats?.BytesReadData);
 
   let readtracker = (e: Event) => {
     trackerfilestring = '';
-    let f = (e.target as HTMLInputElement).files[0];
-    if (f.size > 20971520) {
-      alert('Error: Maximum Tracker File Size is 20MB');
+    let input = e.target as HTMLInputElement | null;
+    let f = input?.files?.[0];
+    if (!f || !input) {
+      return;
+    }
+    if (f.size > 5242880) {
+      alert('Error: Maximum Tracker File Size is 5MB');
       return;
     }
     let reader = new FileReader();
     reader.onload = (e) => {
-      trackerfilestring = btoa(e.target.result as string);
+      const result = (e.target as FileReader | null)?.result;
+      if (typeof result !== 'string') {
+        return;
+      }
+      trackerfilestring = btoa(result);
       Send({
         command: 'addtrackerstotorrent',
         data1: infohash,
@@ -46,7 +59,7 @@
       });
     };
     reader.readAsBinaryString(f);
-    (e.target as HTMLInputElement).value = null;
+    input.value = '';
   };
 
   let fileProgressaction = () => {
@@ -108,6 +121,70 @@
       firsttimetis = false;
     }
   };
+
+  let abandonTorrent = async (targetUser?: string, admin = false) => {
+    const prompt =
+      admin && targetUser ? `Remove ${targetUser}'s access to this torrent?` : 'Abandon this torrent? You will lose access to it.';
+    if (!confirm(prompt)) {
+      return;
+    }
+    if (abandoning) {
+      return;
+    }
+    abandoning = true;
+    try {
+      const wait = WaitForTorrentAction(infohash, 'Torrent Abandoned');
+      Send({
+        command: 'abandontorrent',
+        data1: infohash,
+        ...(admin && targetUser && { data2: targetUser }),
+        ...(admin && { aop: 1 })
+      });
+      const resp = await wait;
+      if (resp.state === 'success') {
+        if (admin) {
+          Send({ command: 'listusersfortorrent', data1: infohash, aop: 1 });
+        } else {
+          slocation.goto('/');
+        }
+      }
+    } catch (err) {
+      pushToast('error', 'Could not abandon torrent: ' + (err instanceof Error ? err.message : 'connection error'));
+    } finally {
+      abandoning = false;
+    }
+  };
+
+  let deleteFilePath = async (filepath?: string) => {
+    if (!filepath) {
+      return;
+    }
+    if (!confirm(`Delete "${filepath}" permanently? This cannot be undone.`)) {
+      return;
+    }
+    if (deletingPath !== '') {
+      return;
+    }
+    deletingPath = filepath;
+    try {
+      const payload = {
+        command: 'deletefilepath',
+        data1: infohash,
+        data2: filepath,
+        ...($adminmode === true && { aop: 1 })
+      };
+      const wait = WaitForTorrentAction(infohash, `File${filepath} Deleted`);
+      Send(payload);
+      const resp = await wait;
+      if (resp.state === 'success') {
+        Send({ command: 'getfsdirinfo', data1: infohash });
+      }
+    } catch (err) {
+      pushToast('error', 'Could not delete file: ' + (err instanceof Error ? err.message : 'connection error'));
+    } finally {
+      deletingPath = '';
+    }
+  };
 </script>
 
 <svelte:head>
@@ -122,13 +199,8 @@
       <div class=" text-center">
         <button
           type="button"
-          on:click={() => {
-            Send({
-              command: 'abandontorrent',
-              data1: infohash
-            });
-            slocation.goto('/');
-          }}>
+          disabled={abandoning}
+          on:click={() => abandonTorrent()}>
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6" />
           </svg>
@@ -138,7 +210,7 @@
     {/if}
 
     <div class=" text-center">
-      <a href="/api/torrent/{infohash}/?dl=tar" target="_blank" rel="noopener noreferrer" download>
+      <a href={apiFileUrl('torrent', infohash, '', { dl: 'tar' })} target="_blank" rel="noopener noreferrer" download>
         <button type="button">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
@@ -149,7 +221,7 @@
     </div>
 
     <div class=" text-center">
-      <a href="/api/torrent/{infohash}/?dl=zip" target="_blank" rel="noopener noreferrer" download>
+      <a href={apiFileUrl('torrent', infohash, '', { dl: 'zip' })} target="_blank" rel="noopener noreferrer" download>
         <button type="button">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto" viewBox="0 0 20 20" fill="currentColor">
             <path d="M4 3a2 2 0 100 4h12a2 2 0 100-4H4z" />
@@ -338,7 +410,7 @@
 
                 <div class="flex flex-row justify-end gap-1 flex-wrap py-1">
                   {#if file?.isdir === true}
-                    <a href="/api/torrent/{infohash}/{file?.path}/?dl=zip" target="_blank" rel="noopener noreferrer" class="-mr-1 flex p-2 rounded-md bg-neutral-800 focus:outline-none flex-shrink-0 mx-1 noHL" download>
+                    <a href={apiFileUrl('torrent', infohash, file?.path ?? '', { dl: 'zip' })} target="_blank" rel="noopener noreferrer" class="-mr-1 flex p-2 rounded-md bg-neutral-800 focus:outline-none flex-shrink-0 mx-1 noHL" download>
                       <button type="button">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto" viewBox="0 0 20 20" fill="currentColor">
                           <path d="M4 3a2 2 0 100 4h12a2 2 0 100-4H4z" />
@@ -347,7 +419,7 @@
                       </button>
                     </a>
 
-                    <a href="/api/torrent/{infohash}/{file?.path}/?dl=tar" target="_blank" rel="noopener noreferrer" class="-mr-1 flex p-2 rounded-md bg-neutral-800 focus:outline-none flex-shrink-0 mx-1 noHL" download>
+                    <a href={apiFileUrl('torrent', infohash, file?.path ?? '', { dl: 'tar' })} target="_blank" rel="noopener noreferrer" class="-mr-1 flex p-2 rounded-md bg-neutral-800 focus:outline-none flex-shrink-0 mx-1 noHL" download>
                       <button type="button">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
@@ -360,16 +432,8 @@
                     <button
                       type="button"
                       class="-mr-1 flex p-2 rounded-md bg-neutral-800 focus:outline-none flex-shrink-0 mx-1 noHL"
-                      on:click={() => {
-                        Send({
-                          command: 'deletefilepath',
-                          data1: infohash,
-                          data2: file?.path,
-                          ...($adminmode === true && {
-                            aop: 1
-                          })
-                        });
-                      }}>
+                      disabled={deletingPath !== ''}
+                      on:click={() => deleteFilePath(file?.path)}>
                       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
@@ -423,19 +487,19 @@
       <div class="flex flex-col">
         {#if trntStatsOpen === true}
           <div class="m-1 p-1 break-all">
-            Total Peers: {$torrentstats?.TotalPeers}
+            Total Peers: {safeNumber($torrentstats?.TotalPeers)}
           </div>
           <div class="m-1 p-1 break-all">
-            Pending Peers: {$torrentstats?.PendingPeers}
+            Pending Peers: {safeNumber($torrentstats?.PendingPeers)}
           </div>
           <div class="m-1 p-1 break-all">
-            Active Peers: {$torrentstats?.ActivePeers}
+            Active Peers: {safeNumber($torrentstats?.ActivePeers)}
           </div>
           <div class="m-1 p-1 break-all">
-            Connected Seeders: {$torrentstats?.ConnectedSeeders}
+            Connected Seeders: {safeNumber($torrentstats?.ConnectedSeeders)}
           </div>
           <div class="m-1 p-1 break-all">
-            Half Open Peers: {$torrentstats?.HalfOpenPeers}
+            Half Open Peers: {safeNumber($torrentstats?.HalfOpenPeers)}
           </div>
           <div class="m-1 p-1 break-all">
             Written: {fileSize($torrentstats?.BytesWritten)}
@@ -453,32 +517,32 @@
             ReadUsefulData: {fileSize($torrentstats?.BytesReadUsefulData)}
           </div>
           <div class="m-1 p-1 break-all">
-            Seed Ratio: {($torrentstats?.BytesWrittenData / $torrentstats.BytesReadData).toLocaleString('en-US', {
+            Seed Ratio: {seedRatio.toLocaleString('en-US', {
               maximumFractionDigits: 5,
               minimumFractionDigits: 5
             })}
           </div>
 
           <div class="m-1 p-1 break-all">
-            Chunks Written: {$torrentstats?.ChunksWritten}
+            Chunks Written: {safeNumber($torrentstats?.ChunksWritten)}
           </div>
           <div class="m-1 p-1 break-all">
-            Chunks Read: {$torrentstats?.ChunksRead}
+            Chunks Read: {safeNumber($torrentstats?.ChunksRead)}
           </div>
           <div class="m-1 p-1 break-all">
-            Chunks Read Useful: {$torrentstats?.ChunksReadUseful}
+            Chunks Read Useful: {safeNumber($torrentstats?.ChunksReadUseful)}
           </div>
           <div class="m-1 p-1 break-all">
-            Chunks Read Wasted: {$torrentstats?.ChunksReadWasted}
+            Chunks Read Wasted: {safeNumber($torrentstats?.ChunksReadWasted)}
           </div>
           <div class="m-1 p-1 break-all">
-            Metadata Chunks Read: {$torrentstats?.MetadataChunksRead}
+            Metadata Chunks Read: {safeNumber($torrentstats?.MetadataChunksRead)}
           </div>
           <div class="m-1 p-1 break-all">
-            Piece Dirtied Good: {$torrentstats?.PiecesDirtiedGood}
+            Piece Dirtied Good: {safeNumber($torrentstats?.PiecesDirtiedGood)}
           </div>
           <div class="m-1 p-1 break-all">
-            Piece Dirtied Bad: {$torrentstats?.PiecesDirtiedBad}
+            Piece Dirtied Bad: {safeNumber($torrentstats?.PiecesDirtiedBad)}
           </div>
         {/if}
       </div>
@@ -535,14 +599,7 @@
 
                 <div
                   class="-mr-1 flex p-2 rounded-md bg-neutral-800 focus:outline-none flex-shrink-0 mx-1"
-                  on:click={() => {
-                    Send({
-                      command: 'abandontorrent',
-                      data1: infohash,
-                      data2: eachuser,
-                      aop: 1
-                    });
-                  }}>
+                  on:click={() => abandonTorrent(eachuser, true)}>
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                   </svg>

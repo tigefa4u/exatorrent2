@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { torcstatus, machinfo, machstats, Send, fileSize, hasMachinfo, isAdmin } from './core';
+  import { torcstatus, machinfo, machstats, Send, fileSize, hasMachinfo, isAdmin, safeNumber } from './core';
   import { onMount } from 'svelte';
-  import slocation from 'slocation';
+  import slocation from '../slocation';
 
   let deviceinfoOpen = false;
   let devicestatsOpen = false;
@@ -114,14 +114,14 @@
 
     <div class="flex flex-col">
       {#if devicestatsOpen === true}
-        <div class="m-1 p-1 break-all">CPU Cycles: {$machstats?.cpucycles}</div>
+        <div class="m-1 p-1 break-all">CPU Cycles: {safeNumber($machstats?.cpucycles)}</div>
         <div class="m-1 p-1 break-all">Disk Free: {fileSize($machstats?.diskfree)}</div>
-        <div class="m-1 p-1 break-all">Disk Free(Bytes): {$machstats?.diskfree}</div>
-        <div class="m-1 p-1 break-all">Disk Percent: {$machstats?.diskpercent} %</div>
-        <div class="m-1 p-1 break-all">Memory Percent: {$machstats?.mempercent} %</div>
+        <div class="m-1 p-1 break-all">Disk Free(Bytes): {safeNumber($machstats?.diskfree)}</div>
+        <div class="m-1 p-1 break-all">Disk Percent: {safeNumber($machstats?.diskpercent)} %</div>
+        <div class="m-1 p-1 break-all">Memory Percent: {safeNumber($machstats?.mempercent)} %</div>
         <div class="m-1 p-1 break-all">Go Mem: {fileSize($machstats?.gomem)}</div>
         <div class="m-1 p-1 break-all">Go Mem(sys): {fileSize($machstats?.gomemsys)}</div>
-        <div class="m-1 p-1 break-all">Goroutines: {$machstats?.goroutines}</div>
+        <div class="m-1 p-1 break-all">Goroutines: {safeNumber($machstats?.goroutines)}</div>
       {/if}
     </div>
   </div>

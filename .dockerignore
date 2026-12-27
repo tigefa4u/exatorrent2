@@ -1,0 +1,9 @@
+.git
+.github
+build
+exadir
+mise.local.toml
+mise.local.lock
+internal/web/node_modules
+internal/web/build
+TODO.md

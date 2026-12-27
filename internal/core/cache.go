@@ -41,5 +41,5 @@ func GetMetaCache(ih metainfo.Hash) (spec *torrent.TorrentSpec, reterr error) {
 
 func EmptyMetaCache() {
 	_ = os.Remove(Dirconfig.CacheDir)
-	checkDir(Dirconfig.CacheDir)
+	checkDir(Dirconfig.CacheDir, 0755)
 }

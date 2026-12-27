@@ -4,6 +4,7 @@
 package core
 
 import (
+	"os"
 	"path/filepath"
 
 	"github.com/varbhat/exatorrent/internal/db"
@@ -15,27 +16,46 @@ func sqliteSetup(tc *torrent.ClientConfig) {
 	var err error
 
 	Engine.TorDb = &db.Sqlite3Db{}
-	Engine.TorDb.Open(filepath.Join(Dirconfig.DataDir, "torc.db"))
+	torcPath := filepath.Join(Dirconfig.DataDir, "torc.db")
+	Engine.TorDb.Open(torcPath)
+	chmodPrivate(torcPath)
 
 	Engine.TrackerDB = &db.SqliteTdb{}
-	Engine.TrackerDB.Open(filepath.Join(Dirconfig.DataDir, "trackers.db"))
+	trackersPath := filepath.Join(Dirconfig.DataDir, "trackers.db")
+	Engine.TrackerDB.Open(trackersPath)
+	chmodPrivate(trackersPath)
 
 	Engine.FsDb = &db.SqliteFSDb{}
-	Engine.FsDb.Open(filepath.Join(Dirconfig.DataDir, "filestate.db"))
+	fileStatePath := filepath.Join(Dirconfig.DataDir, "filestate.db")
+	Engine.FsDb.Open(fileStatePath)
+	chmodPrivate(fileStatePath)
 
 	Engine.LsDb = &db.SqliteLSDb{}
-	Engine.LsDb.Open(filepath.Join(Dirconfig.DataDir, "lockstate.db"))
+	lockStatePath := filepath.Join(Dirconfig.DataDir, "lockstate.db")
+	Engine.LsDb.Open(lockStatePath)
+	chmodPrivate(lockStatePath)
 
 	Engine.UDb = &db.Sqlite3UserDb{}
-	Engine.UDb.Open(filepath.Join(Dirconfig.DataDir, "user.db"))
+	userPath := filepath.Join(Dirconfig.DataDir, "user.db")
+	Engine.UDb.Open(userPath)
+	chmodPrivate(userPath)
 
 	Engine.TUDb = &db.SqliteTorrentUserDb{}
-	Engine.TUDb.Open(filepath.Join(Dirconfig.DataDir, "torrentuser.db"))
+	torrentUserPath := filepath.Join(Dirconfig.DataDir, "torrentuser.db")
+	Engine.TUDb.Open(torrentUserPath)
+	chmodPrivate(torrentUserPath)
 
 	Engine.PcDb, err = db.NewSqlitePieceCompletion(Dirconfig.DataDir)
 
 	if err != nil {
 		Err.Fatalln("Unable to create sqlite3 database for PieceCompletion")
 	}
+	chmodPrivate(filepath.Join(Dirconfig.DataDir, "pcomp.db"))
 
+}
+
+func chmodPrivate(path string) {
+	if err := os.Chmod(path, 0600); err != nil {
+		Warn.Println("Unable to set permissions on", path, err)
+	}
 }

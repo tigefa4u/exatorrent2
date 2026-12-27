@@ -103,7 +103,7 @@ depend() {
 
 start() {
 	ebegin "Starting exatorrent"
-	start-stop-daemon --start --background --chdir /path/to/exatorrent/dir --exec /path/to/exatorrent/dir/exatorrent --
+	start-stop-daemon --start --background --chuid exatorrent:exatorrent --chdir /path/to/exatorrent/dir --exec /path/to/exatorrent/dir/exatorrent --
 	eend $?
 }
 

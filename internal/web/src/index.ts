@@ -1,5 +1,7 @@
+import './index.css';
 import Index from './Index.svelte';
+import { mount } from 'svelte';
 
-new Index({
-  target: document.getElementById('app')
+mount(Index, {
+  target: document.getElementById('app')!
 });

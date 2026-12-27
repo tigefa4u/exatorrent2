@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/anacrolix/torrent/metainfo"
-	"github.com/jackc/pgx/v4/pgxpool"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type PsqlFsDb struct {
@@ -13,12 +13,16 @@ type PsqlFsDb struct {
 
 func (db *PsqlFsDb) Open(dburl string) {
 	var err error
-	db.Db, err = pgxpool.Connect(context.Background(), dburl)
+	db.Db, err = openPsqlPool(dburl)
 	if err != nil {
 		DbL.Fatalln(err)
 	}
 
 	_, err = db.Db.Exec(context.Background(), `create table if not exists filestatedb (filepath text,infohash text, unique(filepath, infohash));`)
+	if err != nil {
+		DbL.Fatalln(err)
+	}
+	_, err = db.Db.Exec(context.Background(), `create index if not exists filestatedb_infohash_idx on filestatedb(infohash);`)
 	if err != nil {
 		DbL.Fatalln(err)
 	}
@@ -33,25 +37,26 @@ func (db *PsqlFsDb) Add(fp string, ih metainfo.Hash) (err error) {
 	return
 }
 
-func (db *PsqlFsDb) Get(ih metainfo.Hash) (ret []string) {
+func (db *PsqlFsDb) Get(ih metainfo.Hash) (ret []string, err error) {
 	ret = make([]string, 0)
 	rows, err := db.Db.Query(context.Background(), `select filepath from filestatedb WHERE infohash=$1;`, ih.HexString())
 	if err != nil {
 		DbL.Println(err)
-		return
+		return ret, err
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		var fpstring string
 		err = rows.Scan(&fpstring)
 		if err != nil {
 			DbL.Println(err)
-			return
+			return ret, err
 		}
 		ret = append(ret, fpstring)
 	}
 
-	return
+	return ret, rows.Err()
 }
 
 func (db *PsqlFsDb) Deletefile(fp string, ih metainfo.Hash) (err error) {

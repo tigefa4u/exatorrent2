@@ -1,8 +1,9 @@
 ## Usage
 ```bash
 Usage of exatorrent:
- -addr    <addr> Listen Address (Default: ":5000")
- -admin   <user> Default admin username (Default Username: "adminuser" and Default Password: "adminpassword")
+ -addr    <addr> Listen Address (Default: "127.0.0.1:5000")
+ -admin   <user> Default admin username (Default Username: "adminuser")
+ -allowdefaultadmin <opt> Explicitly allow the insecure default password "adminpassword"
  -cert    <path> Path to TLS Certificate (Required for HTTPS)
  -dir     <path> exatorrent Directory (Default: "exadir")
  -engc    <opt>  Generate Custom Engine Configuration
@@ -17,14 +18,14 @@ Usage of exatorrent:
  ### `-addr`
 Listen Address of `exatorrent` . It specifies the TCP address for the `exatorrent` to listen on . It's of form `host:port` . The host must be a literal IP address, or a host name that can be resolved to IP addresses. The port must be a literal port number or a service name. If the host is a literal IPv6 address it must be enclosed in square brackets, as in `[2001:db8::1]:80` or `[fe80::1%zone]:80`. 
 
-Default Listen Address is `:5000` . Open http://localhost:5000 or http://0.0.0.0:5000 or http://127.0.0.1:5000 to use `exatorrent` Web Client if exatorrent is listening on Default Address .
+Default Listen Address is `127.0.0.1:5000` . Open http://127.0.0.1:5000 to use the `exatorrent` Web Client . Pass `-addr :5000` (or another explicit address) to listen on all interfaces for remote access.
 
 Valid Listen Addresses include `localhost:9999` , `0.0.0.0:3456` , `127.0.0.1:7777` , `[0:0:0:0:0:0:0:1]:5000` , `x.x.x.x:port` , `[x:x:x:x:x:x:x:x]:port` .
 
 ### `-admin`
 Usernames of Users in `exatorrent`  can't be changed after User is created . It must be choosen while creating User and can't be changed later . Note that password can be changed anytime later .
 
-On the first use of `exatorrent` , `exatorrent` creates Admin user with username `adminuser` and password `adminpassword` . Since this username `adminuser` can't be changed later on , you can customize it before first run itself by passing your desired username to `-admin` flag. Also see `-passw` flag below .
+On first use, `exatorrent` creates the admin user with username `adminuser` . Since this username can't be changed later, you can customize it before first run by passing your desired username to `-admin`. Set the initial password with `EXAPASSWORD` and `-passw`, or explicitly opt into the legacy password with `-allowdefaultadmin`. See `-passw` below.
 
 ```bash
 exatorrent -admin "mycustomadminusername"
@@ -39,7 +40,7 @@ If HTTPS needs to be served , Path to TLS Certificate must be specified in this 
 If HTTPS needs to be served , Path to TLS Key must be specified in this flag . Note that `-cert` flag is also necessary along with this flag to serve HTTPS .
 
 ### `-passw`
-On the first use of `exatorrent` , `exatorrent` creates Admin user with username `adminuser` and password `adminpassword` . You can make exatorrent to use custom password rather than default password (`adminpassword`) by `-passw` flag. `-passw` flag sets value of `EXAPASSWORD` environment variable as Password of created Admin User . Also see `-admin` flag above .
+On first use, `exatorrent` creates the admin user with username `adminuser` using the password from `EXAPASSWORD` when `-passw` is passed. The default legacy password `adminpassword` is refused unless `-allowdefaultadmin` is explicitly passed. `EXAPASSWORD` is removed from the process environment after use. Also see `-admin` above.
 
 ```bash
 EXAPASSWORD="MyCustomPassword" exatorrent -passw
@@ -60,11 +61,11 @@ Writes Sample Runtime-Configurable Engine connection URL to `<exadirectory>/conf
 Writes Sample Torrent Client connection URL to `<exadirectory>/config/clientconfig.json` . These settings cannot be configured during runtime and must only be configured before starting `exatorrent` .
 
 ### `-psql`
-Writes Sample Postgresql connection URL to `<exadirectory>/config/psqlconfig.txt` . Instead of reading configuration URL from env variable `DATABASE_URL` , reads `DATABASE_URL` from file . Refer [Database Docs](database.md) for more details .
+Writes Sample Postgresql connection URL to `<exadirectory>/config/psqlconfig.txt` . Instead of reading configuration URL from env variable `DATABASE_URL` , reads `DATABASE_URL` from file . Refer [Database Docs](database.md) for more details . With a `DATABASE_URL` environment variable set and no `psqlconfig.txt`, `exatorrent` uses the environment URL directly.
 
 
 ## Blocklist
-Blocklist of PeerGuardian Text Lists (P2P) Format can be placed at `<exadirectory>/config/blocklist` to apply blocking based upon blocklist . You are also required to set `IPBlocklist` value of `clentconfig.json` to `true` . Note that Blocklist can't be changed during runtime .
+Blocklist of PeerGuardian Text Lists (P2P) Format can be placed at `<exadirectory>/config/blocklist` to apply blocking based upon blocklist . You are also required to set `IPBlocklist` value of `clientconfig.json` to `true` . Note that Blocklist can't be changed during runtime .
 
 ## Rate Limiter
 `UploadLimiterLimit` , `UploadLimiterBurst` , `DownloadLimiterLimit` , `DownloadLimiterBurst`  values of `clientconfig.json` can be used to Rate Limit `exatorrent` .

@@ -2,6 +2,7 @@ package core
 
 import (
 	"bufio"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -29,21 +30,27 @@ func TorrentRoutine() {
 			Warn.Println(err)
 		}
 	}()
-	for range time.Tick(time.Minute * time.Duration(Engine.Econfig.GetSRR())) {
+	for {
+		time.Sleep(time.Minute * time.Duration(Engine.Econfig.GetSRR()))
 		stoponseedratio(Engine.Econfig.GetGSR())
 	}
 }
 
 func updatetrackers() {
 	for _, url := range Engine.Econfig.GetTLU() {
-		resp, err := http.Get(url)
+		resp, err := httpClient.Get(url)
 		if err != nil {
 			Warn.Println("TrackerList URL: ", url, " is Invalid")
 			continue
 		}
+		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+			Warn.Println("TrackerList URL: ", url, " returned status ", resp.Status)
+			_ = resp.Body.Close()
+			continue
+		}
 
 		// Add Trackers to txtlines string slice
-		scanner := bufio.NewScanner(resp.Body)
+		scanner := bufio.NewScanner(io.LimitReader(resp.Body, 20<<20))
 		scanner.Split(bufio.ScanLines)
 
 		var trackerpertrurl int
@@ -52,18 +59,32 @@ func updatetrackers() {
 			if line == "" {
 				continue
 			}
-			Engine.TrackerDB.Add(line)
+			if err := Engine.TrackerDB.Add(line); err != nil {
+				Warn.Println("Error adding tracker", line, err)
+				continue
+			}
 			trackerpertrurl++
+		}
+		if serr := scanner.Err(); serr != nil {
+			Warn.Println("Error reading tracker list from ", url, ": ", serr)
 		}
 
 		_ = resp.Body.Close()
 		Info.Println("Loaded ", trackerpertrurl, " trackers from ", url)
 	}
 
-	Info.Println("Loaded ", Engine.TrackerDB.Count(), " trackers in total , eliminating duplicates")
+	trackercount, cerr := Engine.TrackerDB.Count()
+	if cerr != nil {
+		Warn.Println("Error counting trackers:", cerr)
+	}
+	Info.Println("Loaded ", trackercount, " trackers in total , eliminating duplicates")
 
 	// Add Trackers to Every Torrents
-	trckrs := [][]string{Engine.TrackerDB.Get()}
+	trackers, terr := Engine.TrackerDB.Get()
+	if terr != nil {
+		Warn.Println("Error reading trackers:", terr)
+	}
+	trckrs := [][]string{trackers}
 	en := Engine.Torc
 	if en != nil {
 		for _, trnt := range en.Torrents() {
@@ -89,8 +110,10 @@ func stoponseedratio(sr float64) {
 				}
 
 				stats := trnt.Stats()
-
-				seedratio := float64(stats.BytesWrittenData.Int64()) / float64(stats.BytesReadData.Int64())
+				seedratio, ok := calculateSeedRatio(stats.BytesWrittenData.Int64(), stats.BytesReadData.Int64())
+				if !ok {
+					continue
+				}
 
 				// stops task on reaching ratio
 				if seedratio >= sr {
@@ -100,4 +123,11 @@ func stoponseedratio(sr float64) {
 			}
 		}
 	}
+}
+
+func calculateSeedRatio(written, read int64) (float64, bool) {
+	if read <= 0 {
+		return 0, false
+	}
+	return float64(written) / float64(read), true
 }

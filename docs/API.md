@@ -19,17 +19,23 @@ type User struct {
 ```
 
 Length of Username and Password fields of User must be more than 5. CreatedAt field stores the creation time of User. UserType field denotes whether the User is Admin / User / Disabled.
-if UserType field is -1 , User is Disabled and cannot connect to server. if UserType field is 0 , then the User is Normal User and can connect to server and perform normal operations. if UserType field is 1 ,then the User is Admin User and can connect to server. Admin User can also perform Administration Operations in addition to normal Operations.  Token field contains unique random  UUID token issued to User which can be used by User to Authenticate.
+if UserType field is -1 , User is Disabled and cannot connect to server. if UserType field is 0 , then the User is Normal User and can connect to server and perform normal operations. if UserType field is 1 ,then the User is Admin User and can connect to server. Admin User can also perform Administration Operations in addition to normal Operations. Token field contains a unique random UUID token issued to User. Tokens expire server-side after 48 hours and are never returned in API responses.
 
-exatorrent looks whether `session_token` cookie is present in request and if the cookie is present, it validates value of `session_token` as `Token` , and if `Token` is valid, User will be authenticated.
+exatorrent looks whether the `session_token` cookie is present in the request and validates its value as a session token. The cookie is `HttpOnly`, uses `SameSite=Strict`, is marked `Secure` when the request is HTTPS, and expires after 48 hours. If the cookie is missing or invalid, Basic Authentication is accepted and a fresh session cookie is issued.
 
-if `session_token` cookie is not present , exatorrent looks whether Query named "token" is present in request's URL and if query named "token"  is present , it validates value of `token` query as `Token` , and if `Token` is valid , User will be authenticated.
+Session tokens are not accepted in URL query strings. For external media players and downloads that cannot use the session cookie, WebSocket clients can request a short-lived, single-purpose download token with:
 
-If both `session_token` cookie and `token` query string are not present OR, value presented in cookie or query is invalid, `basic_auth` will be issued,  and if Basic Authentication's values filled by connection are valid, then the User will be authenticated.
+```json
+{
+  "command": "getdownloadtoken",
+  "data1": "infohash",
+  "data2": "relative/file/path"
+}
+```
 
-After User is authenticated, `session_token` cookie with `Token` value will be set by exatorrent.
+The response has `type: "downloadtoken"` and a `data` token. That token is valid for 60 minutes and is scoped to the requesting user's infohash and path; it can be appended as `?token=<download-token>` only to file/stream endpoints. It is not a session token and cannot authenticate `/api/auth` or `/api/socket`.
 
-Briefly , Connection can be authenticated by Cookie with token ,or URL Query with token , or by Basic Auth(Username and Password).
+`POST /api/logout` invalidates the current session, closes its WebSocket connection, and clears the cookie.
 
 
 exatorrent's WebSocket API endpoint `/api/socket` is protected by Authentication and only Authenticated User(Normal User or Admin User) can connect to WebSocket API. Note that Disabled User cannot connect to WebSocket API. Also, Only ONE WebSocket connection is allowed per User(existing WebSocket connection of User gets disconnected on new WebSocket connection of User)
@@ -43,12 +49,11 @@ Endpoint `/api/auth` is also provided where you can `POST` json request
 }
 ```
 
-to get `Token` and `UserType` of the User. Response will be of the form ,
+to authenticate and receive the `UserType` of the User. The session is delivered only through the `Set-Cookie` header. Response will be of the form ,
 
 ```json
 {
-  "usertype": "user",
-  "session": "uniqueuuidsession"
+  "usertype": "user"
 }
 ```
 
@@ -91,7 +96,5 @@ command field of json request represents command that needs to be done. `data1` 
 Some Requests namely `getalltorrents` , `gettorrents` , `gettorrentinfo`  are stream requests . They continuously send data regularly with 5 seconds gap in between. This is useful , say for showing progress of Torrent . There can be only 1 Stream at a time , so if you request new stream , old stream stops . you can also stop stream by sending request `{"command":"stopstream"}` . This stops stream if any do exist.
 
 ## Reference
-Please Read [wshandler](https://github.com/varbhat/exatorrent/blob/main/internal/core/socket.go#L108) to get more details about API
-
-
+Please Read [wshandler](https://github.com/tigefa4u/exatorrent2/blob/main/internal/core/socket.go#L108) to get more details about API
 

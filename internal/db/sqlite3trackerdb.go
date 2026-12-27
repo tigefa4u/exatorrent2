@@ -6,8 +6,8 @@ package db
 import (
 	"sync"
 
-	"crawshaw.io/sqlite"
-	"crawshaw.io/sqlite/sqlitex"
+	"github.com/go-llsqlite/crawshaw"
+	"github.com/go-llsqlite/crawshaw/sqlitex"
 )
 
 type SqliteTdb struct {
@@ -39,10 +39,10 @@ func (db *SqliteTdb) Close() {
 	}
 }
 
-func (db *SqliteTdb) Add(url string) {
+func (db *SqliteTdb) Add(url string) error {
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	_ = sqlitex.Exec(db.Db, `insert into trackerdb (url) values (?);`, nil, url)
+	return sqlitex.Exec(db.Db, `insert into trackerdb (url) values (?) on conflict (url) do nothing;`, nil, url)
 }
 
 func (db *SqliteTdb) Delete(url string) {
@@ -54,7 +54,7 @@ func (db *SqliteTdb) Delete(url string) {
 func (db *SqliteTdb) DeleteN(count int) {
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	_ = sqlitex.Exec(db.Db, `delete from trackerdb where url in (select url from trackerdb limit ?);`, nil, count)
+	_ = sqlitex.Exec(db.Db, `delete from trackerdb where url in (select url from trackerdb order by url limit ?);`, nil, count)
 }
 
 func (db *SqliteTdb) DeleteAll() {
@@ -63,28 +63,28 @@ func (db *SqliteTdb) DeleteAll() {
 	_ = sqlitex.Exec(db.Db, `delete from trackerdb;`, nil)
 }
 
-func (db *SqliteTdb) Count() (ret int64) {
+func (db *SqliteTdb) Count() (ret int64, err error) {
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	_ = sqlitex.Exec(
+	err = sqlitex.Exec(
 		db.Db, `select count(*) from trackerdb;`,
 		func(stmt *sqlite.Stmt) error {
 			ret = stmt.ColumnInt64(0)
 			return nil
 		})
-	return
+	return ret, err
 }
 
-func (db *SqliteTdb) Get() (ret []string) {
+func (db *SqliteTdb) Get() (ret []string, err error) {
 	ret = make([]string, 0)
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	_ = sqlitex.Exec(
+	err = sqlitex.Exec(
 		db.Db, `select url from trackerdb;`,
 		func(stmt *sqlite.Stmt) error {
 			ret = append(ret, stmt.GetText("url"))
 			return nil
 		})
 
-	return
+	return ret, err
 }

@@ -1,0 +1,16 @@
+# Local mise overrides and their lockfile
+mise.local.toml
+mise.local.lock
+.mise/locks/mise.local/
+
+# Build output
+/build/
+
+# Default runtime data directory
+/exadir/
+
+# Frontend dependencies and generated assets
+internal/web/node_modules/
+!internal/web/build/
+internal/web/build/*
+!internal/web/build/.gitkeep

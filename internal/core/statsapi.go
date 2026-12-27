@@ -7,10 +7,10 @@ import (
 
 	"github.com/pbnjay/memory"
 
-	"github.com/shirou/gopsutil/cpu"
-	"github.com/shirou/gopsutil/disk"
-	"github.com/shirou/gopsutil/host"
-	"github.com/shirou/gopsutil/mem"
+	"github.com/shirou/gopsutil/v4/cpu"
+	"github.com/shirou/gopsutil/v4/disk"
+	"github.com/shirou/gopsutil/v4/host"
+	"github.com/shirou/gopsutil/v4/mem"
 )
 
 type machInfo struct {
@@ -36,7 +36,6 @@ type machStats struct {
 }
 
 var MachInfo machInfo = loadMachInfo()
-var MachStats machStats
 
 func loadMachInfo() (retmachinfo machInfo) {
 	hostInfo, err := host.Info()
@@ -59,7 +58,7 @@ func loadMachInfo() (retmachinfo machInfo) {
 	return retmachinfo
 }
 
-func (s *machStats) LoadStats(diskDir string) {
+func loadMachStats(diskDir string) (s machStats) {
 	//count cpu cycles between last count
 	if cpu, err := cpu.Percent(0, false); err == nil {
 		if len(cpu) > 0 {
@@ -82,4 +81,5 @@ func (s *machStats) LoadStats(diskDir string) {
 	s.GoMemorySys = int64(memStats.Sys)
 	//count current number of goroutines
 	s.GoRoutines = runtime.NumGoroutine()
+	return s
 }

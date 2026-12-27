@@ -6,8 +6,8 @@ package db
 import (
 	"sync"
 
-	"crawshaw.io/sqlite"
-	"crawshaw.io/sqlite/sqlitex"
+	"github.com/go-llsqlite/crawshaw"
+	"github.com/go-llsqlite/crawshaw/sqlitex"
 
 	"github.com/anacrolix/torrent/metainfo"
 )
@@ -25,7 +25,7 @@ func (db *SqliteTorrentUserDb) Open(fp string) {
 		DbL.Fatalln(err)
 	}
 
-	err = sqlitex.ExecScript(db.Db, `create table if not exists torrentuserdb (username text,infohash text, unique(username,infohash));`)
+	err = sqlitex.ExecScript(db.Db, `create table if not exists torrentuserdb (username text,infohash text, unique(username,infohash)); create index if not exists torrentuserdb_infohash_idx on torrentuserdb(infohash);`)
 
 	if err != nil {
 		DbL.Fatalln(err)
@@ -85,12 +85,12 @@ func (db *SqliteTorrentUserDb) HasUser(username string, ih string) (ret bool) {
 	return
 }
 
-func (db *SqliteTorrentUserDb) ListTorrents(username string) (ret []metainfo.Hash) {
+func (db *SqliteTorrentUserDb) ListTorrents(username string) (ret []metainfo.Hash, err error) {
 	ret = make([]metainfo.Hash, 0)
 	db.mu.Lock()
 	defer db.mu.Unlock()
 
-	_ = sqlitex.Exec(
+	err = sqlitex.Exec(
 		db.Db, `select infohash from torrentuserdb where username=?;`,
 		func(stmt *sqlite.Stmt) error {
 			tm, terr := MetafromHex(stmt.GetText("infohash"))
@@ -101,20 +101,20 @@ func (db *SqliteTorrentUserDb) ListTorrents(username string) (ret []metainfo.Has
 			ret = append(ret, tm)
 			return nil
 		}, username)
-	return
+	return ret, err
 }
 
-func (db *SqliteTorrentUserDb) ListUsers(mi metainfo.Hash) (ret []string) {
+func (db *SqliteTorrentUserDb) ListUsers(mi metainfo.Hash) (ret []string, err error) {
 	ret = make([]string, 0)
 	db.mu.Lock()
 	defer db.mu.Unlock()
 
-	_ = sqlitex.Exec(
+	err = sqlitex.Exec(
 		db.Db, `select username from torrentuserdb where infohash=?;`,
 		func(stmt *sqlite.Stmt) error {
 			username := stmt.GetText("username")
 			ret = append(ret, username)
 			return nil
 		}, mi.HexString())
-	return
+	return ret, err
 }

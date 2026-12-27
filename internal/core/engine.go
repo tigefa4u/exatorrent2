@@ -2,11 +2,11 @@ package core
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/anacrolix/chansync"
+	"sync"
 
 	"github.com/varbhat/exatorrent/internal/db"
 
@@ -19,9 +19,11 @@ type Eng struct {
 	Econfig EngConfig
 	PsqlCon string
 
-	Torc *torrent.Client
+	Torc    *torrent.Client
+	Storage io.Closer
 
-	onCloseMap map[metainfo.Hash]*chansync.Flag
+	onCloseMu  sync.Mutex
+	onCloseMap map[metainfo.Hash]*completionWatch
 
 	PcDb      db.PcDb
 	TorDb     db.TorrentDb
@@ -30,6 +32,24 @@ type Eng struct {
 	LsDb      db.LockStateDb
 	UDb       db.UserDb
 	TUDb      db.TorrentUserDb
+}
+
+func isTorrentOwnerOrAdmin(user string, infohash metainfo.Hash) bool {
+	if user == "" {
+		return true
+	}
+	trnt, err := Engine.TorDb.GetTorrent(infohash)
+	if err != nil {
+		return false
+	}
+	return trnt.Owner != "" && trnt.Owner == user
+}
+
+func notifyTarget(user string, notify []string) string {
+	if len(notify) > 0 && notify[0] != "" {
+		return notify[0]
+	}
+	return user
 }
 
 // AddfromSpec Adds Torrent by Torrent Spec
@@ -52,7 +72,11 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 		trnt, new, err = Engine.Torc.AddTorrentSpec(spec)
 		if err != nil {
 			Warn.Println("Error adding Torrent Spec", err)
-			MainHub.SendMsgU(User, "nfn", trnt.InfoHash().HexString(), "error", "Error adding Torrent Spec")
+			ih := spec.InfoHash
+			if trnt != nil {
+				ih = trnt.InfoHash()
+			}
+			MainHub.SendMsgU(User, "nfn", ih.HexString(), "error", "Error adding Torrent Spec")
 			return
 		}
 
@@ -79,16 +103,25 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 	}
 
 	// Add Trackers to Torrent
-	count := Engine.TrackerDB.Count()
-	if count > 0 && (len(Engine.Econfig.TrackerListURLs) != 0 || len(trnt.Metainfo().AnnounceList) == 0) {
-		trnt.AddTrackers([][]string{Engine.TrackerDB.Get()})
-		Info.Println("Added ", count, " Trackers for Added Torrent")
+	count, cerr := Engine.TrackerDB.Count()
+	if cerr != nil {
+		Warn.Println("Error reading tracker count:", cerr)
+		count = 0
+	}
+	if count > 0 && (len(Engine.Econfig.GetTLU()) != 0 || len(trnt.Metainfo().AnnounceList) == 0) {
+		trackers, terr := Engine.TrackerDB.Get()
+		if terr != nil {
+			Warn.Println("Error reading trackers:", terr)
+		} else {
+			trnt.AddTrackers([][]string{trackers})
+			Info.Println("Added ", count, " Trackers for Added Torrent")
+		}
 	}
 
 	ih := trnt.InfoHash()
 	hasadded := Engine.TorDb.Exists(ih)
 	if !hasadded {
-		_ = Engine.TorDb.Add(ih)
+		_ = Engine.TorDb.Add(ih, User)
 		Info.Println("Added Torrent to Torrent Database")
 	}
 
@@ -192,6 +225,10 @@ func StartTorrent(User string, infohash metainfo.Hash, nofsdb bool) {
 		Warn.Println(err)
 		return
 	}
+	if !isTorrentOwnerOrAdmin(User, infohash) {
+		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Only torrent owner can start this torrent")
+		return
+	}
 	if t.Started {
 		Info.Println("Already Started")
 		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "info", "Torrent is Already Started")
@@ -229,32 +266,7 @@ func StartTorrent(User string, infohash metainfo.Hash, nofsdb bool) {
 	MainHub.SendMsgU(User, "resp", infohash.HexString(), "success", "Torrent Started")
 
 	if Engine.Econfig.GetListenC() {
-		go func() {
-			if _, ok := Engine.onCloseMap[infohash]; !ok {
-				Engine.onCloseMap[infohash] = &trnt.Complete
-				Info.Println("Listening for Completion of Torrent ", infohash)
-				<-trnt.Complete.On()
-				delete(Engine.onCloseMap, infohash)
-
-				_, err := Engine.TorDb.GetTorrent(infohash)
-				if err != nil {
-					Info.Println(infohash, " Removed")
-				} else {
-					Info.Println(infohash, " Completed")
-					if Engine.Econfig.GetNOC() {
-						MainHub.SendMsgU(User, "resp", infohash.HexString(), "success", "Torrent Completed")
-					}
-					hpu := Engine.Econfig.GetHPU()
-					if hpu != "" {
-						trntname := ""
-						if trnt != nil {
-							trntname = trnt.Name()
-						}
-						sendPostReq(infohash, hpu, trntname)
-					}
-				}
-			}
-		}()
+		registerCompletionWatch(infohash, trnt, User, true)
 	}
 }
 
@@ -273,6 +285,10 @@ func StopTorrent(User string, infohash metainfo.Hash) {
 	if err != nil {
 		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
 		Warn.Println(err)
+		return
+	}
+	if !isTorrentOwnerOrAdmin(User, infohash) {
+		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Only torrent owner can stop this torrent")
 		return
 	}
 	if !t.Started {
@@ -312,10 +328,15 @@ func StopTorrent(User string, infohash metainfo.Hash) {
 }
 
 // RemoveTorrent Removes Torrent from Torrent Client
-func RemoveTorrent(User string, infohash metainfo.Hash) {
+func RemoveTorrent(User string, infohash metainfo.Hash, notify ...string) {
+	ack := notifyTarget(User, notify)
 	if User != "" {
 		if !Engine.TUDb.HasUser(User, infohash.HexString()) {
-			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			return
+		}
+		if !isTorrentOwnerOrAdmin(User, infohash) {
+			MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Only torrent owner can remove this torrent")
 			return
 		}
 	}
@@ -325,49 +346,51 @@ func RemoveTorrent(User string, infohash metainfo.Hash) {
 
 	trnt, ok := Engine.Torc.Torrent(infohash)
 	if !ok {
-		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
 		Warn.Println("Error fetching torrent of infohash ", infohash, " from the client")
 		return
 	}
 
 	trnt.Drop()
 
-	if Engine.Econfig.GetListenC() {
-		trnt.Complete.Set()
-		trnt.Complete.Clear()
-	}
+	cancelCompletionWatch(infohash)
 
 	err := Engine.TorDb.Delete(infohash)
 	if err != nil {
 		Warn.Println(err)
-		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent couldn't be Removed")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Torrent couldn't be Removed")
 	}
 
 	err = Engine.FsDb.Delete(infohash)
 	if err != nil {
 		Warn.Println(err)
 	}
-	Info.Println("Torrent ", infohash, " Removed by ", User)
-	MainHub.SendMsgU(User, "resp", infohash.HexString(), "success", "Torrent Removed")
+	Info.Println("Torrent ", infohash, " Removed by ", ack)
+	MainHub.SendMsgU(ack, "resp", infohash.HexString(), "success", "Torrent Removed")
 }
 
 // DeleteTorrent in addition to Removing Torrent from Client also Deletes it from Storage
-func DeleteTorrent(User string, infohash metainfo.Hash) {
+func DeleteTorrent(User string, infohash metainfo.Hash, notify ...string) {
+	ack := notifyTarget(User, notify)
 	if User != "" {
 		if !Engine.TUDb.HasUser(User, infohash.HexString()) {
-			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			return
+		}
+		if !isTorrentOwnerOrAdmin(User, infohash) {
+			MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Only torrent owner can delete this torrent")
 			return
 		}
 	}
 
-	RemoveTorrent(User, infohash)
+	RemoveTorrent(User, infohash, ack)
 
 	var err error
 	if infohash.HexString() != "" {
 		err = os.RemoveAll(filepath.Join(Dirconfig.TrntDir, infohash.HexString()))
 		if err != nil {
 			Warn.Println(err)
-			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
 			return
 		}
 	} else {
@@ -380,7 +403,7 @@ func DeleteTorrent(User string, infohash metainfo.Hash) {
 	err = Engine.TUDb.RemoveAllMi(infohash)
 	if err != nil {
 		Warn.Println(err)
-		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent couldn't be Deleted")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Torrent couldn't be Deleted")
 	}
 
 	_ = Engine.LsDb.Unlock(infohash)
@@ -388,8 +411,8 @@ func DeleteTorrent(User string, infohash metainfo.Hash) {
 	if !Engine.Econfig.DRCI() {
 		RemMetaCache(infohash)
 	}
-	Info.Println("Torrent ", infohash, " Deleted by ", User)
-	MainHub.SendMsgU(User, "resp", infohash.HexString(), "success", "Torrent Deleted")
+	Info.Println("Torrent ", infohash, " Deleted by ", ack)
+	MainHub.SendMsgU(ack, "resp", infohash.HexString(), "success", "Torrent Deleted")
 }
 
 // StartFile Starts File in Torrent given infohash and Filepath
@@ -402,6 +425,10 @@ func StartFile(User string, infohash metainfo.Hash, fp string) {
 	if User != "" {
 		if !Engine.TUDb.HasUser(User, infohash.HexString()) {
 			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			return
+		}
+		if !isTorrentOwnerOrAdmin(User, infohash) {
+			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Only torrent owner can start files in this torrent")
 			return
 		}
 	}
@@ -432,7 +459,7 @@ func StartFile(User string, infohash metainfo.Hash, fp string) {
 	// If File is missing , return the error
 	if f == nil {
 		Warn.Printf("%s not present", fp)
-		MainHub.SendMsgU(User, "error", infohash.HexString(), "info", "File"+fp+" not present")
+		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "File "+fp+" not present")
 		return
 	}
 
@@ -470,6 +497,10 @@ func StopFile(User string, infohash metainfo.Hash, fp string) {
 			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
 			return
 		}
+		if !isTorrentOwnerOrAdmin(User, infohash) {
+			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Only torrent owner can stop files in this torrent")
+			return
+		}
 	}
 
 	Warn.Println("Stopping File in Torrent for Infohash ", infohash, "and Filepath ", fp)
@@ -499,7 +530,7 @@ func StopFile(User string, infohash metainfo.Hash, fp string) {
 	// If File is missing , return the error
 	if f == nil {
 		Warn.Printf("%s not present", fp)
-		MainHub.SendMsgU(User, infohash.HexString(), "error", "info", "File"+fp+" not present")
+		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "File "+fp+" not present")
 		return
 	}
 
@@ -524,20 +555,25 @@ func StopFile(User string, infohash metainfo.Hash, fp string) {
 }
 
 // DeleteFilePath deletes the file or Folder
-func DeleteFilePath(User string, infohash metainfo.Hash, fp string) {
+func DeleteFilePath(User string, infohash metainfo.Hash, fp string, notify ...string) {
+	ack := notifyTarget(User, notify)
 	if fp == "" {
-		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Filepath Invalid!")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Filepath Invalid!")
 		return
 	}
 	if infohash.HexString() == "" {
-		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Infohash Invalid!")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Infohash Invalid!")
 		return
 	}
 
 	fp = filepath.ToSlash(fp)
 	if User != "" {
 		if !Engine.TUDb.HasUser(User, infohash.HexString()) {
-			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			return
+		}
+		if !isTorrentOwnerOrAdmin(User, infohash) {
+			MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Only torrent owner can delete files in this torrent")
 			return
 		}
 	}
@@ -546,43 +582,44 @@ func DeleteFilePath(User string, infohash metainfo.Hash, fp string) {
 
 	_, ok := Engine.Torc.Torrent(infohash)
 	if ok {
-		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Currently Present in Client. Please Remove it from Torrent Client First!")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Torrent Currently Present in Client. Please Remove it from Torrent Client First!")
 		return
 	}
 
 	file := filepath.Join(Dirconfig.TrntDir, infohash.HexString(), filepath.FromSlash(fp))
 	if !strings.HasPrefix(file, filepath.Join(Dirconfig.TrntDir, infohash.HexString())) {
-		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "FilePath Invalid!")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "FilePath Invalid!")
 		return
 	}
 	if file == filepath.Join(Dirconfig.TrntDir, infohash.HexString()) {
-		MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Cannot Delete whole Torrent Directory")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Cannot Delete whole Torrent Directory")
 		return
 	}
 
 	err := os.RemoveAll(file)
 	if err != nil {
-		Warn.Println("DeleteFile error by Username: ", User, "Filepath: ", fp, " ", err)
-		MainHub.SendMsgU(User, "error", infohash.HexString(), "info", "Error removing File "+fp)
+		Warn.Println("DeleteFile error by Username: ", ack, "Filepath: ", fp, " ", err)
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Error removing File "+fp)
 		return
 	}
 
-	Info.Println("File", fp, "of Torrent", infohash, " Deleted by ", User)
-	MainHub.SendMsgU(User, "resp", infohash.HexString(), "success", "File"+fp+" Deleted")
+	Info.Println("File", fp, "of Torrent", infohash, " Deleted by ", ack)
+	MainHub.SendMsgU(ack, "resp", infohash.HexString(), "success", "File"+fp+" Deleted")
 }
 
 // AbandonTorrent unlinks Torrent from User
-func AbandonTorrent(User string, infohash metainfo.Hash) {
+func AbandonTorrent(User string, infohash metainfo.Hash, notify ...string) {
+	ack := notifyTarget(User, notify)
 
 	err := Engine.TUDb.Remove(User, infohash)
 	if err != nil {
 		Warn.Println("AbandonTorrent error", err)
-		MainHub.SendMsgU(User, "error", infohash.HexString(), "info", "AbandonTorrent error")
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "AbandonTorrent error")
 		return
 	}
 
 	Info.Println("User ", User, "  abandoned ", infohash)
-	MainHub.SendMsgU(User, "resp", infohash.HexString(), "success", "Torrent Abandoned")
+	MainHub.SendMsgU(ack, "resp", infohash.HexString(), "success", "Torrent Abandoned")
 }
 
 // AddTrackerstoTorrent Adds Tracker to Torrent
@@ -590,6 +627,10 @@ func AddTrackerstoTorrent(User string, infohash metainfo.Hash, announcelist [][]
 	if User != "" {
 		if !Engine.TUDb.HasUser(User, infohash.HexString()) {
 			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Torrent Not Present!")
+			return
+		}
+		if !isTorrentOwnerOrAdmin(User, infohash) {
+			MainHub.SendMsgU(User, "nfn", infohash.HexString(), "error", "Only torrent owner can add trackers to this torrent")
 			return
 		}
 	}

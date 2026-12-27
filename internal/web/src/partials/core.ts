@@ -1,6 +1,6 @@
 import { writable, get } from 'svelte/store';
 import type { Writable } from 'svelte/store';
-import slocation from 'slocation';
+import slocation from '../slocation';
 
 export interface DlObject {
   infohash: string;
@@ -12,7 +12,7 @@ export interface DlObject {
   seeding?: boolean;
 }
 
-interface RespObject {
+export interface RespObject {
   type: string;
   state: string;
   infohash?: string;
@@ -110,10 +110,9 @@ interface DiskStats {
   usedPercent: number;
 }
 
-export let socket: WebSocket;
+export let socket: WebSocket | undefined;
 export const isSignedIn = writable(false);
 export const isDisConnected = writable(false);
-export const filepagediscon = writable(false);
 
 export const dontstart = writable('false');
 export const isAdmin = writable(false);
@@ -162,126 +161,373 @@ export const hasMachinfo: Writable<boolean> = writable(false);
 export const terrormsg: Writable<{ has: boolean; msg: string }> = writable({ has: true, msg: '' });
 export const versionstr: Writable<string> = writable('');
 export const versionchecked: Writable<boolean> = writable(false);
+export const downloadToken: Writable<string> = writable('');
 
-let curobj: Location;
-let un = '';
-let pw = '';
-let firsttimecon = true;
+export interface ToastObject {
+  id: number;
+  state: string;
+  message: string;
+}
+
+export const toasts: Writable<ToastObject[]> = writable([]);
+
+let toastSeq = 0;
+const MAX_TOASTS = 5;
+
+export function pushToast(state: string, message: string) {
+  const text = message || (state === 'error' ? 'Error' : state);
+  const id = ++toastSeq;
+  toasts.update((list) => [{ id, state, message: text }, ...list].slice(0, MAX_TOASTS));
+  setTimeout(
+    () => {
+      dismissToast(id);
+    },
+    state === 'error' ? 8000 : 4000
+  );
+}
+
+export function dismissToast(id: number) {
+  toasts.update((list) => list.filter((toast) => toast.id !== id));
+}
+
+type ResponseWaiter = {
+  predicate: (msg: RespObject) => boolean;
+  resolve: (msg: RespObject) => void;
+  reject: (reason: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+};
+
+const MAX_RESPONSES = 100;
+const MAX_PENDING_SENDS = 200;
+const BASE_RECONNECT_DELAY = 1000;
+const MAX_RECONNECT_DELAY = 30000;
+const RESPONSE_TIMEOUT = 15000;
+
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectAttempts = 0;
+let manualDisconnect = false;
+let connectionEpoch = 0;
+let pendingSends: any[] = [];
+const responseWaiters = new Set<ResponseWaiter>();
+
+function clearReconnectTimer() {
+  if (reconnectTimer !== null) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
+
+function disposeSocket() {
+  const ws = socket;
+  socket = undefined;
+  if (!ws) {
+    return;
+  }
+  ws.onopen = null;
+  ws.onmessage = null;
+  ws.onclose = null;
+  ws.onerror = null;
+  if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+    try {
+      ws.close();
+    } catch (err) {
+      console.warn('Could not close websocket', err);
+    }
+  }
+}
+
+function rejectAllWaiters(reason: string) {
+  for (const waiter of Array.from(responseWaiters)) {
+    clearTimeout(waiter.timer);
+    responseWaiters.delete(waiter);
+    waiter.reject(new Error(reason));
+  }
+}
+
+function settleResponseWaiters(msg: RespObject) {
+  for (const waiter of Array.from(responseWaiters)) {
+    let matches = false;
+    try {
+      matches = waiter.predicate(msg);
+    } catch (err) {
+      console.warn('Response predicate failed', err);
+    }
+    if (matches) {
+      clearTimeout(waiter.timer);
+      responseWaiters.delete(waiter);
+      waiter.resolve(msg);
+    }
+  }
+}
+
+function addNotification(entry: RespObject) {
+  resplist.update((list) => {
+    const data = [entry, ...(list?.data ?? [])].slice(0, MAX_RESPONSES);
+    return { has: data.length > 0, data };
+  });
+}
+
+function queueSend(value: any) {
+  if (pendingSends.length >= MAX_PENDING_SENDS) {
+    console.warn('Pending send queue is full; dropping message', value);
+    return;
+  }
+  pendingSends.push(value);
+}
+
+function flushPendingSends() {
+  const current = socket;
+  if (!current || current.readyState !== WebSocket.OPEN) {
+    return;
+  }
+  const queued = pendingSends;
+  pendingSends = [];
+  for (const value of queued) {
+    try {
+      current.send(JSON.stringify(value));
+    } catch (err) {
+      console.warn('Failed to flush queued websocket message', err);
+    }
+  }
+}
+
+function clearAuthState(clearPreferences: boolean) {
+  localStorage.removeItem('exausername');
+  localStorage.removeItem('exapassword');
+  localStorage.removeItem('exasession');
+  localStorage.removeItem('exausertype');
+  if (clearPreferences) {
+    localStorage.removeItem('dontstart');
+    dontstart.set('false');
+  }
+  pendingSends = [];
+  isAdmin.set(false);
+  adminmode.set(false);
+  isDisConnected.set(false);
+  downloadToken.set('');
+  resplist.set({ has: false, data: [] });
+  downloadslist.set({ has: false, data: [] });
+  torrentinfo.set({} as DlObject);
+  istrntlocked.set(false);
+}
+
+let handleAuthFailure = () => {
+  manualDisconnect = true;
+  connectionEpoch++;
+  clearReconnectTimer();
+  rejectAllWaiters('Session expired');
+  disposeSocket();
+  clearAuthState(false);
+  slocation.goto('/signin');
+};
+
+let scheduleReconnect = () => {
+  if (manualDisconnect) {
+    return;
+  }
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  if (reconnectTimer !== null) {
+    return;
+  }
+  const delay = Math.min(MAX_RECONNECT_DELAY, BASE_RECONNECT_DELAY * 2 ** Math.min(reconnectAttempts, 5));
+  reconnectAttempts++;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    Connect();
+  }, delay);
+};
+
+let verifySessionAndReconnect = async () => {
+  const epoch = connectionEpoch;
+  try {
+    const res = await fetch('/api/auth', {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    if (epoch !== connectionEpoch) {
+      return;
+    }
+    if (res.status === 401 || res.status === 403) {
+      handleAuthFailure();
+      return;
+    }
+    if (!res.ok) {
+      scheduleReconnect();
+      return;
+    }
+    let data: any = null;
+    try {
+      data = await res.json();
+    } catch (err) {
+      data = null;
+    }
+    if (epoch !== connectionEpoch) {
+      return;
+    }
+    const usertype = data?.usertype;
+    if (usertype === 'disabled') {
+      handleAuthFailure();
+      return;
+    }
+    if (typeof usertype === 'string') {
+      localStorage.setItem('exausertype', usertype);
+      isAdmin.set(usertype === 'admin');
+    }
+    scheduleReconnect();
+  } catch (err) {
+    if (epoch !== connectionEpoch) {
+      return;
+    }
+    console.warn('Could not verify session; will retry connection', err);
+    scheduleReconnect();
+  }
+};
+
+let handleSocketClose = () => {
+  pendingSends = [];
+  isDisConnected.set(true);
+  rejectAllWaiters('Connection closed');
+  if (manualDisconnect) {
+    return;
+  }
+  void verifySessionAndReconnect();
+};
 
 let wonopenfn = () => {
-  firsttimecon = false;
+  reconnectAttempts = 0;
+  clearReconnectTimer();
   isDisConnected.set(false);
   localStorage.getItem('exausertype') === 'admin' ? isAdmin.set(true) : isAdmin.set(false);
-  curobj = get(slocation);
+  flushPendingSends();
+  const curobj = get(slocation);
   if (curobj?.pathname === '/signin') {
     slocation.goto('/');
   }
 };
 
-let wonclosefn = () => {
-  isDisConnected.set(true);
-};
-
-let werrorfn = () => {
-  if (firsttimecon === false && location.pathname !== '/signin') {
-    alert('Error Connecting');
-    return;
-  }
-  try {
-    fetch('/api/auth', {
-      method: 'POST',
-      body: JSON.stringify({ data1: un, data2: pw })
-    })
-      .then((res) => {
-        if (res.status >= 200 && res.status <= 299) {
-          return res.json();
-        } else {
-          alert('Error Authenticating');
-          throw new Error('Error Authenticating');
-        }
-      })
-      .then((res) => {
-        localStorage.setItem('exasession', res?.session);
-        localStorage.setItem('exausertype', res?.usertype);
-
-        if (!(localStorage.getItem('dontstart') == undefined)) {
-          localStorage.setItem('dontstart', 'false');
-        } else {
-          dontstart.set(localStorage.getItem('dontstart'));
-        }
-
-        socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/socket');
-        socket.onopen = wonopenfn;
-        socket.onmessage = SocketHandler;
-        socket.onclose = wonclosefn;
-        socket.onerror = werrorfn;
-        isSignedIn.set(true);
-      });
-  } catch (err) {
-    console.log(err);
-    SignOut();
-    return;
-  }
+let werrorfn = (event?: Event) => {
+  console.warn('WebSocket connection error', event);
 };
 
 export let Connect = () => {
-  un = localStorage.getItem('exausername');
-  pw = localStorage.getItem('exapassword');
+  manualDisconnect = false;
+  clearReconnectTimer();
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  connectionEpoch++;
+  const ws = new WebSocket((window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host + '/api/socket');
+  socket = ws;
 
-  if (un != '' && un != undefined && un != null) {
-    if (pw != '' && pw != undefined && pw != null) {
-      console.log('Signing In');
-    } else {
-      slocation.goto('/signin');
+  ws.onopen = () => {
+    if (ws !== socket) {
       return;
     }
-  } else {
-    slocation.goto('/signin');
-    return;
+    wonopenfn();
+  };
+  ws.onmessage = (event) => {
+    if (ws !== socket) {
+      return;
+    }
+    SocketHandler(event);
+  };
+  ws.onclose = () => {
+    if (ws !== socket) {
+      return;
+    }
+    handleSocketClose();
+  };
+  ws.onerror = (event) => {
+    if (ws !== socket) {
+      return;
+    }
+    werrorfn(event);
+  };
+};
+
+export let Disconnect = () => {
+  manualDisconnect = true;
+  connectionEpoch++;
+  clearReconnectTimer();
+  pendingSends = [];
+  rejectAllWaiters('Disconnected');
+  disposeSocket();
+  isDisConnected.set(true);
+};
+
+export let SignIn = async (username: string, password: string) => {
+  let res: Response;
+  try {
+    res = await fetch('/api/auth', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data1: username, data2: password })
+    });
+  } catch (err) {
+    throw new Error('Unable to reach server');
   }
-
-  if (!(un.length > 5) || !(pw.length > 5)) {
-    alert('Invalid Credentials');
-    return;
+  if (!res.ok) {
+    throw new Error('Error Authenticating');
   }
-
-  if (socket != null || socket != undefined) {
-    socket?.close();
+  let data: any;
+  try {
+    data = await res.json();
+  } catch (err) {
+    throw new Error('Invalid server response');
   }
-
-  socket = new WebSocket((window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host + '/api/socket');
-
-  socket.onopen = wonopenfn;
-  socket.onmessage = SocketHandler;
-  socket.onclose = wonclosefn;
-  socket.onerror = werrorfn;
+  localStorage.setItem('exausername', username);
+  localStorage.setItem('exausertype', data?.usertype ?? 'user');
+  localStorage.removeItem('exasession');
+  localStorage.removeItem('exapassword');
+  isAdmin.set(data?.usertype === 'admin');
+  manualDisconnect = true;
+  connectionEpoch++;
+  clearReconnectTimer();
+  disposeSocket();
+  Connect();
 };
 
 export let SocketHandler = (event: MessageEvent) => {
   console.log('On Message:', event.data);
-  let msg = JSON.parse(event.data);
+  if (typeof event.data !== 'string' || event.data.trim().length === 0) {
+    console.warn('Ignoring empty websocket frame');
+    return;
+  }
+  let msg: any;
+  try {
+    msg = JSON.parse(event.data);
+  } catch (err) {
+    console.warn('Ignoring malformed websocket frame', err);
+    return;
+  }
+  if (msg === null || typeof msg !== 'object') {
+    console.warn('Ignoring non-object websocket frame');
+    return;
+  }
   console.log(msg);
+  settleResponseWaiters(msg as RespObject);
 
   switch (msg.type) {
-    case 'resp':
-      if (!(msg == null)) {
-        if (msg?.state === 'error' || msg?.state === 'success') {
-          alert(msg?.message);
-        }
-        let rl = get(resplist);
-        resplist.set({ has: true, data: [msg, ...rl?.data] as RespObject[] });
-      } else {
-        resplist.set({ has: false, data: [] as RespObject[] });
+    case 'resp': {
+      const resp = msg as RespObject;
+      if (resp.state === 'error' || resp.state === 'success') {
+        pushToast(resp.state, resp.message || resp.state);
       }
+      addNotification(resp);
       break;
-    case 'nfn':
-      if (!(msg == null)) {
-        let rl = get(resplist);
-        resplist.set({ has: true, data: [msg, ...rl?.data] as RespObject[] });
-      } else {
-        resplist.set({ has: false, data: [] as RespObject[] });
+    }
+    case 'nfn': {
+      const nfn = msg as RespObject;
+      if (nfn.state === 'error') {
+        pushToast('error', nfn.message || 'Error');
       }
+      addNotification(nfn);
       break;
+    }
     case 'torrentstream':
       if (!(msg.data == null)) {
         terrormsg.set({ has: false, msg: '' });
@@ -360,9 +606,6 @@ export let SocketHandler = (event: MessageEvent) => {
         fsfileinfo.set(msg.data as FsFile);
       } else {
         fsfileinfo.set({} as FsFile);
-      }
-      if (get(filepagediscon) === true) {
-        socket?.readyState === WebSocket.OPEN ? socket?.close() : console.log('socket already closed');
       }
       break;
     case 'usersfortorrent':
@@ -463,42 +706,155 @@ export let SocketHandler = (event: MessageEvent) => {
         nooftrackersintrackerdb.set(0);
       }
       break;
+    case 'downloadtoken':
+      if (typeof msg.data === 'string') {
+        downloadToken.set(msg.data);
+      } else {
+        downloadToken.set('');
+      }
+      break;
   }
 };
 
-export let SignOut = () => {
-  localStorage.removeItem('exausername');
-  localStorage.removeItem('exapassword');
-  localStorage.removeItem('exasession');
-  localStorage.removeItem('exausertype');
-  localStorage.removeItem('dontstart');
-  // Remove Cookies
-  document.cookie.split(';').forEach((c) => {
-    document.cookie = c.replace(/^ +/, '').replace(/=.*/, '=;expires=' + new Date().toUTCString() + ';path=/;SameSite=Lax;');
-  });
-  isDisConnected.set(false);
+export let SignOut = async () => {
+  manualDisconnect = true;
+  connectionEpoch++;
+  clearReconnectTimer();
+  pendingSends = [];
+  rejectAllWaiters('Signed out');
+  try {
+    await fetch('/api/logout', {
+      method: 'POST',
+      credentials: 'same-origin'
+    });
+  } catch (err) {
+    console.log(err);
+  }
+  disposeSocket();
+  clearAuthState(true);
   slocation.goto('/signin');
 };
 
 export let Send = (value: any) => {
   console.log('sending ', value);
-  if (socket?.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(value));
+  const current = socket;
+  if (current?.readyState === WebSocket.OPEN) {
+    try {
+      current.send(JSON.stringify(value));
+    } catch (err) {
+      console.warn('Failed to send websocket message', err);
+    }
+    return;
+  }
+  if (manualDisconnect || get(isDisConnected)) {
+    console.warn('Not connected; dropping websocket message', value);
+    return;
+  }
+  queueSend(value);
+  if (current?.readyState !== WebSocket.CONNECTING) {
+    Connect();
   }
 };
 
-export let fileSize = (b: number) => {
-  let u = 0,
-    s = 1024;
-  while (b >= s || -b >= s) {
-    b /= s;
+export function WaitForResponse(predicate: (msg: RespObject) => boolean, timeoutMs: number = RESPONSE_TIMEOUT): Promise<RespObject> {
+  return new Promise((resolve, reject) => {
+    const waiter: ResponseWaiter = {
+      predicate,
+      resolve,
+      reject,
+      timer: setTimeout(() => {
+        responseWaiters.delete(waiter);
+        reject(new Error('Timed out waiting for server response'));
+      }, timeoutMs)
+    };
+    responseWaiters.add(waiter);
+  });
+}
+
+export let RequestAndWait = (payload: any, predicate: (msg: RespObject) => boolean, timeoutMs: number = RESPONSE_TIMEOUT): Promise<RespObject> => {
+  const wait = WaitForResponse(predicate, timeoutMs);
+  Send(payload);
+  return wait;
+};
+
+export let WaitForTorrentAction = (infohash: string, successMessage: string, timeoutMs: number = RESPONSE_TIMEOUT): Promise<RespObject> => {
+  return WaitForResponse(
+    (msg) =>
+      msg.infohash === infohash &&
+      ((msg.type === 'resp' && msg.state === 'success' && msg.message === successMessage) || ((msg.type === 'resp' || msg.type === 'nfn') && msg.state === 'error')),
+    timeoutMs
+  );
+};
+
+export let safeNumber = (value: number | null | undefined): number => {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+};
+
+export let safeRatio = (numerator: number | null | undefined, denominator: number | null | undefined): number => {
+  const n = safeNumber(numerator);
+  const d = safeNumber(denominator);
+  if (d <= 0) {
+    return 0;
+  }
+  const ratio = n / d;
+  return Number.isFinite(ratio) ? ratio : 0;
+};
+
+export let progressPercent = (completed: number | null | undefined, length: number | null | undefined): number => {
+  const c = safeNumber(completed);
+  const l = safeNumber(length);
+  if (l <= 0) {
+    return 0;
+  }
+  const percent = (c / l) * 100;
+  return Number.isFinite(percent) ? Math.min(100, Math.max(0, percent)) : 0;
+};
+
+export let encodePathSegments = (filepath: string): string => {
+  return filepath
+    .replace(/^\/+/, '')
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+};
+
+export let apiFileUrl = (
+  kind: 'torrent' | 'stream',
+  infohash: string,
+  filepath: string,
+  options: { dl?: string; token?: string } = {}
+): string => {
+  let url = `/api/${kind}/${encodeURIComponent(infohash)}/${encodePathSegments(filepath ?? '')}`;
+  const params = new URLSearchParams();
+  if (options.dl !== undefined) {
+    params.set('dl', options.dl);
+  }
+  if (options.token !== undefined) {
+    params.set('token', options.token);
+  }
+  const query = params.toString();
+  if (query.length > 0) {
+    url += `?${query}`;
+  }
+  return url;
+};
+
+export let fileSize = (b: number | null | undefined) => {
+  if (typeof b !== 'number' || !Number.isFinite(b)) {
+    return '0 B';
+  }
+  let value = b;
+  let u = 0;
+  const s = 1024;
+  while ((value >= s || -value >= s) && u < ' KMGTPEZY'.length - 1) {
+    value /= s;
     u++;
   }
-  return (u ? b.toFixed(3) + ' ' : b) + ' KMGTPEZY'[u] + 'B';
+  return (u ? value.toFixed(3) + ' ' : value) + ' KMGTPEZY'[u] + 'B';
 };
 
 export let fileType = (filepath: string): string => {
-  let ext = filepath.split('.').pop();
+  let ext = filepath.split('.').pop() ?? '';
   let vidext = ['webm', 'mkv', 'flv', 'vob', 'ogv', 'ogg', 'rrc', 'gifv', 'mng', 'mov', 'avi', 'qt', 'wmv', 'yuv', 'rm', 'asf', 'amv', 'mp4', 'm4p', 'm4v', 'mpg', 'mp2', 'mpeg', 'mpe', 'mpv', 'm4v', 'svi', '3gp', '3g2', 'mxf', 'roq', 'nsv', 'flv', 'f4v', 'f4p', 'f4a', 'f4b'];
   let audext = ['aac', 'aiff', 'ape', 'au', 'flac', 'gsm', 'it', 'm3u', 'm4a', 'mid', 'mod', 'mp3', 'mpa', 'pls', 'ra', 's3m', 'sid', 'wav', 'wma', 'xm'];
   if (vidext.includes(ext)) {

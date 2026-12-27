@@ -1,6 +1,6 @@
 <script lang="ts">
   import { dontstart, Send, isAdmin } from './core';
-  import slocation from 'slocation';
+  import slocation from '../slocation';
   let ismetainfo = true;
   let torrentinput = '';
   let trntfilestring = '';
@@ -54,17 +54,24 @@
   }
 
   function readtrnt(e: Event) {
-    let f = (e.target as HTMLInputElement).files[0];
-    if (f.size > 20971520) {
-      alert('Error: Maximum Torrent File Size is 20MB');
+    let input = e.target as HTMLInputElement | null;
+    let f = input?.files?.[0];
+    if (!f || !input) {
+      return;
+    }
+    if (f.size > 5242880) {
+      alert('Error: Maximum Torrent File Size is 5MB');
       return;
     }
     let reader = new FileReader();
     reader.onload = (e) => {
-      trntfilestring = btoa(e.target.result as string);
+      const result = (e.target as FileReader | null)?.result;
+      if (typeof result === 'string') {
+        trntfilestring = btoa(result);
+      }
     };
     reader.readAsBinaryString(f);
-    (e.target as HTMLInputElement).value = null;
+    input.value = '';
   }
 </script>
 

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/anacrolix/torrent/metainfo"
-	"github.com/jackc/pgx/v4/pgxpool"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type PsqlTrntUserDb struct {
@@ -13,11 +13,15 @@ type PsqlTrntUserDb struct {
 
 func (db *PsqlTrntUserDb) Open(dburl string) {
 	var err error
-	db.Db, err = pgxpool.Connect(context.Background(), dburl)
+	db.Db, err = openPsqlPool(dburl)
 	if err != nil {
 		DbL.Fatalln(err)
 	}
 	_, err = db.Db.Exec(context.Background(), `create table if not exists torrentuserdb (username text,infohash text, unique(username,infohash));`)
+	if err != nil {
+		DbL.Fatalln(err)
+	}
+	_, err = db.Db.Exec(context.Background(), `create index if not exists torrentuserdb_infohash_idx on torrentuserdb(infohash);`)
 	if err != nil {
 		DbL.Fatalln(err)
 	}
@@ -57,53 +61,56 @@ func (db *PsqlTrntUserDb) HasUser(username string, ih string) (ret bool) {
 	return
 }
 
-func (db *PsqlTrntUserDb) ListTorrents(username string) (ret []metainfo.Hash) {
+func (db *PsqlTrntUserDb) ListTorrents(username string) (ret []metainfo.Hash, err error) {
+	ret = make([]metainfo.Hash, 0)
 	rows, err := db.Db.Query(context.Background(), `select infohash from torrentuserdb where username=$1;`, username)
 	if err != nil {
 		DbL.Println(err)
-		return
+		return ret, err
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		var ih string
 		err = rows.Scan(&ih)
 		if err != nil {
 			DbL.Println(err)
-			return
+			return ret, err
 		}
 
 		infoh, err := MetafromHex(ih)
 		if err != nil {
 			DbL.Println(err)
-			return
+			return ret, err
 		}
 		ret = append(ret, infoh)
 	}
 
-	return
+	return ret, rows.Err()
 
 }
 
-func (db *PsqlTrntUserDb) ListUsers(mi metainfo.Hash) (ret []string) {
+func (db *PsqlTrntUserDb) ListUsers(mi metainfo.Hash) (ret []string, err error) {
 	ret = make([]string, 0)
 
 	rows, err := db.Db.Query(context.Background(), `select username from torrentuserdb where infohash=$1;`, mi.HexString())
 	if err != nil {
 		DbL.Println(err)
-		return
+		return ret, err
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		var username string
 		err = rows.Scan(&username)
 		if err != nil {
 			DbL.Println(err)
-			return
+			return ret, err
 		}
 
 		ret = append(ret, username)
 	}
 
-	return
+	return ret, rows.Err()
 
 }

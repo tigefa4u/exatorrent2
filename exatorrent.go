@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/varbhat/exatorrent/internal/core"
 	"github.com/varbhat/exatorrent/internal/web"
@@ -14,39 +17,71 @@ import (
 func main() {
 	core.Initialize()
 
-	http.HandleFunc("/api/socket", core.SocketAPI)
-	http.HandleFunc("/api/auth", core.AuthCheck)
-	http.HandleFunc("/api/stream/", core.StreamFile)
-	http.HandleFunc("/api/torrent/", core.TorrentServe)
-	http.Handle("/", web.FrontEndHandler)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/socket", core.SocketAPI)
+	mux.HandleFunc("/api/auth", core.AuthCheck)
+	mux.HandleFunc("/api/logout", core.Logout)
+	mux.HandleFunc("/api/stream/", core.StreamFile)
+	mux.HandleFunc("/api/torrent/", core.TorrentServe)
+	mux.Handle("/", web.FrontEndHandler)
 
+	srv := &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+
+	var (
+		ln  net.Listener
+		err error
+	)
 	if core.Flagconfig.UnixSocket != "" {
-		// Run under specified Unix Socket Path
 		core.Info.Println("Starting server at Path (Unix Socket)", core.Flagconfig.UnixSocket)
-		usock, err := net.Listen("unix", core.Flagconfig.UnixSocket)
-		if err != nil {
-			core.Err.Fatalln("Failed listening", err)
-		}
-		go func() {
-			if core.Flagconfig.TLSCertPath != "" && core.Flagconfig.TLSKeyPath != "" {
-				core.Info.Println("Serving the HTTPS with TLS Cert ", core.Flagconfig.TLSCertPath, " and TLS Key", core.Flagconfig.TLSKeyPath)
-				core.Err.Fatal(http.ServeTLS(usock, nil, core.Flagconfig.TLSCertPath, core.Flagconfig.TLSKeyPath))
-			} else {
-				core.Err.Fatal(http.Serve(usock, nil))
-			}
-		}()
-		c := make(chan os.Signal, 1)
-		signal.Notify(c, os.Interrupt, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
-		<-c
-		_ = usock.Close()
+		ln, err = net.Listen("unix", core.Flagconfig.UnixSocket)
 	} else {
-		// Run under specified Port
 		core.Info.Println("Starting server on", core.Flagconfig.ListenAddress)
-		if core.Flagconfig.TLSCertPath != "" && core.Flagconfig.TLSKeyPath != "" {
-			core.Info.Println("Serving the HTTPS with TLS Cert ", core.Flagconfig.TLSCertPath, " and TLS Key", core.Flagconfig.TLSKeyPath)
-			core.Err.Fatal(http.ListenAndServeTLS(core.Flagconfig.ListenAddress, core.Flagconfig.TLSCertPath, core.Flagconfig.TLSKeyPath, nil))
+		ln, err = net.Listen("tcp", core.Flagconfig.ListenAddress)
+	}
+	if err != nil {
+		core.Err.Println("Failed listening:", err)
+		core.Shutdown()
+		os.Exit(1)
+	}
+
+	useTLS := core.Flagconfig.TLSCertPath != "" && core.Flagconfig.TLSKeyPath != ""
+	if useTLS {
+		core.Info.Println("Serving the HTTPS with TLS Cert ", core.Flagconfig.TLSCertPath, " and TLS Key", core.Flagconfig.TLSKeyPath)
+	}
+	errCh := make(chan error, 1)
+	go func() {
+		if useTLS {
+			errCh <- srv.ServeTLS(ln, core.Flagconfig.TLSCertPath, core.Flagconfig.TLSKeyPath)
 		} else {
-			core.Err.Fatal(http.ListenAndServe(core.Flagconfig.ListenAddress, nil))
+			errCh <- srv.Serve(ln)
 		}
+	}()
+
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
+	defer signal.Stop(sigCh)
+
+	select {
+	case sig := <-sigCh:
+		core.Warn.Println("Caught Signal:", sig)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(ctx); err != nil {
+			core.Warn.Println("HTTP server shutdown error:", err)
+			_ = srv.Close()
+		}
+		core.Shutdown()
+	case err := <-errCh:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			core.Err.Println("HTTP server error:", err)
+			core.Shutdown()
+			os.Exit(1)
+		}
+		core.Shutdown()
 	}
 }

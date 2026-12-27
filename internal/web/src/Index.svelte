@@ -1,5 +1,5 @@
 <script lang="ts">
-  import slocation from 'slocation';
+  import slocation from './slocation';
   import { isAdmin, isDisConnected } from './partials/core';
 
   import Index from './partials/Index.svelte';
@@ -15,6 +15,7 @@
   import File from './partials/File.svelte';
   import About from './partials/About.svelte';
   import User from './partials/User.svelte';
+  import Toasts from './partials/Toasts.svelte';
 </script>
 
 <svelte:head>
@@ -25,6 +26,8 @@
 {#if $isDisConnected === false && $slocation.pathname !== '/signin' && $slocation.pathname !== '/file'}
   <Top />
 {/if}
+
+<Toasts />
 
 {#if $isDisConnected === true && $slocation.pathname !== '/signin' && $slocation.pathname !== '/file'}
   <Disconnect />
@@ -55,15 +58,3 @@
     <p class="text-xl text-center text-red-400 font-sans">Not Found</p>
   </div>
 {/if}
-
-<style global lang="postcss">
-  body {
-    @apply bg-neutral-900;
-  }
-  .noHL {
-    -webkit-tap-highlight-color: transparent;
-  }
-  @tailwind base;
-  @tailwind components;
-  @tailwind utilities;
-</style>

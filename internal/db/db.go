@@ -31,7 +31,7 @@ type TorrentDb interface {
 	Open(string)
 	Close()
 	Exists(metainfo.Hash) bool
-	Add(metainfo.Hash) error
+	Add(metainfo.Hash, string) error
 	Delete(metainfo.Hash) error
 	Start(metainfo.Hash) error
 	SetStarted(metainfo.Hash, bool) error
@@ -43,19 +43,19 @@ type TorrentDb interface {
 type TrackerDb interface {
 	Open(string)
 	Close()
-	Add(string)
+	Add(string) error
 	Delete(string)
 	DeleteN(int)
 	DeleteAll()
-	Count() int64
-	Get() []string
+	Count() (int64, error)
+	Get() ([]string, error)
 }
 
 type FileStateDb interface {
 	Open(string)
 	Close()
 	Add(string, metainfo.Hash) error
-	Get(metainfo.Hash) []string
+	Get(metainfo.Hash) ([]string, error)
 	Deletefile(string, metainfo.Hash) error
 	Delete(metainfo.Hash) error
 }
@@ -65,7 +65,7 @@ type LockStateDb interface {
 	Close()
 	Lock(metainfo.Hash) error
 	Unlock(metainfo.Hash) error
-	IsLocked(string) bool
+	IsLocked(string) (bool, error)
 }
 
 type UserDb interface {
@@ -75,10 +75,10 @@ type UserDb interface {
 	ChangeType(string, string) error
 	Delete(string) error
 	UpdatePw(string, string) error
-	GetUsers() []*User
+	GetUsers() ([]*User, error)
 	Validate(string, string) (int, bool)
 	ValidateToken(string) (string, int, error)
-	SetToken(string, string) error
+	SetToken(string, string, time.Time) error
 }
 
 type TorrentUserDb interface {
@@ -89,8 +89,8 @@ type TorrentUserDb interface {
 	RemoveAll(string) error
 	RemoveAllMi(metainfo.Hash) error
 	HasUser(string, string) bool
-	ListTorrents(string) []metainfo.Hash
-	ListUsers(metainfo.Hash) []string
+	ListTorrents(string) ([]metainfo.Hash, error)
+	ListUsers(metainfo.Hash) ([]string, error)
 }
 
 type PcDb interface {
@@ -102,6 +102,7 @@ type PcDb interface {
 
 type Torrent struct {
 	Infohash  metainfo.Hash
+	Owner     string
 	Started   bool
 	AddedAt   time.Time
 	StartedAt time.Time
@@ -110,7 +111,7 @@ type Torrent struct {
 type User struct {
 	Username  string
 	Password  string `json:"-"`
-	Token     string
-	UserType  int // 0 for User,1 for Admin,-1 for Disabled
+	Token     string `json:"-"`
+	UserType  int    // 0 for User,1 for Admin,-1 for Disabled
 	CreatedAt time.Time
 }

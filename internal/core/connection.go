@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sync"
 	"time"
@@ -19,21 +20,28 @@ type Hub struct {
 }
 
 func (h *Hub) Add(Uc *UserConn) {
-	conn, ok := h.Conns[Uc.Username]
-	if ok && conn != nil {
-		conn.Close()
+	if Uc == nil {
+		return
 	}
 	h.Lock()
+	old := h.Conns[Uc.Username]
 	h.Conns[Uc.Username] = Uc
 	h.Unlock()
 
-	Info.Printf("User %s (%s) Connected\n", Uc.Username, Uc.Conn.RemoteAddr().String())
+	if old != nil && old != Uc {
+		old.Close()
+	}
+	if Uc.Conn != nil {
+		Info.Printf("User %s (%s) Connected\n", Uc.Username, Uc.Conn.RemoteAddr().String())
+	}
 }
 
 func (h *Hub) SendMsg(User string, Type string, State string, Resp string) {
 	if User != "" {
-		conn, ok := h.Conns[User]
-		if ok && conn != nil {
+		h.RLock()
+		conn := h.Conns[User]
+		h.RUnlock()
+		if conn != nil {
 			_ = conn.SendMsg(Type, State, Resp)
 		}
 	}
@@ -41,8 +49,10 @@ func (h *Hub) SendMsg(User string, Type string, State string, Resp string) {
 
 func (h *Hub) SendMsgU(User string, Type string, Infohash string, State string, Resp string) {
 	if User != "" {
-		conn, ok := h.Conns[User]
-		if ok && conn != nil {
+		h.RLock()
+		conn := h.Conns[User]
+		h.RUnlock()
+		if conn != nil {
 			_ = conn.SendMsgU(Type, State, Infohash, Resp)
 		}
 	}
@@ -53,27 +63,34 @@ func (h *Hub) Remove(Uc *UserConn) {
 		return
 	}
 	h.Lock()
-	defer h.Unlock()
 	conn, ok := h.Conns[Uc.Username]
+	removed := false
 	if ok && conn != nil {
 		if conn.Time == Uc.Time {
 			delete(h.Conns, Uc.Username)
-			Info.Printf("User %s (%s) Disconnected\n", Uc.Username, Uc.Conn.RemoteAddr().String())
+			removed = true
 		}
+	}
+	h.Unlock()
+	if removed && Uc.Conn != nil {
+		Info.Printf("User %s (%s) Disconnected\n", Uc.Username, Uc.Conn.RemoteAddr().String())
 	}
 }
 
 func (h *Hub) RemoveUser(Username string) {
-	conn, ok := h.Conns[Username]
-	if ok && conn != nil {
+	h.Lock()
+	conn := h.Conns[Username]
+	delete(h.Conns, Username)
+	h.Unlock()
+	if conn != nil {
 		conn.Close()
 	}
 }
 
 func (h *Hub) ListUsers() (ret []byte) {
 	var userconnmsg []*UserConnMsg
-	h.Lock()
-	defer h.Unlock()
+	h.RLock()
+	defer h.RUnlock()
 	for name, user := range h.Conns {
 		var usermsg UserConnMsg
 		if user != nil {
@@ -94,13 +111,15 @@ var MainHub Hub = Hub{
 
 // UserConn
 type UserConn struct {
-	Sendmu    sync.Mutex
-	Username  string
-	IsAdmin   bool
-	Time      time.Time
-	Conn      *websocket.Conn
-	Stream    sync.Mutex
-	Streamers MutInt
+	Sendmu      sync.Mutex
+	CommandMu   sync.Mutex
+	StreamStart sync.Mutex
+	Username    string
+	IsAdmin     bool
+	Time        time.Time
+	Conn        *websocket.Conn
+	Stream      sync.Mutex
+	Streamers   MutInt
 }
 
 func NewUserConn(Username string, Conn *websocket.Conn, IsAdmin bool) (uc *UserConn) {
@@ -127,6 +146,9 @@ func (uc *UserConn) SendMsgU(Type string, State string, Infohash string, Msg str
 }
 
 func (uc *UserConn) Send(v []byte) (err error) {
+	if uc.Conn == nil {
+		return errors.New("nil websocket connection")
+	}
 	uc.Sendmu.Lock()
 	_ = uc.Conn.SetWriteDeadline(time.Now().Add(writeWait))
 	err = uc.Conn.WriteMessage(websocket.TextMessage, v)
@@ -149,7 +171,9 @@ func (uc *UserConn) StopStream() {
 
 func (uc *UserConn) Close() {
 	uc.Sendmu.Lock()
-	_ = uc.Conn.Close()
+	if uc.Conn != nil {
+		_ = uc.Conn.Close()
+	}
 	uc.Sendmu.Unlock()
 	MainHub.Remove(uc)
 }
@@ -175,7 +199,7 @@ func sendPostReq(h metainfo.Hash, url string, name string) {
 		return
 	}
 
-	resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+	resp, err := httpClient.Post(url, "application/json", bytes.NewBuffer(jsonData))
 
 	if err != nil {
 		Warn.Println("POST Request failed to Send. Hook failed")
@@ -184,8 +208,11 @@ func sendPostReq(h metainfo.Hash, url string, name string) {
 	}
 
 	if resp != nil {
-		resp.Body.Close()
+		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+			Warn.Println("POST Request failed to Send. Hook returned ", resp.Status)
+		} else {
+			Info.Println("POST Request Sent. Hook Succeeded")
+		}
+		_ = resp.Body.Close()
 	}
-
-	Info.Println("POST Request Sent. Hook Succeeded")
 }

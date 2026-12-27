@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v4/pgxpool"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -16,12 +16,16 @@ type PsqlUserDb struct {
 
 func (db *PsqlUserDb) Open(dburl string) {
 	var err error
-	db.Db, err = pgxpool.Connect(context.Background(), dburl)
+	db.Db, err = openPsqlPool(dburl)
 	if err != nil {
 		DbL.Fatalln(err)
 	}
 
-	_, err = db.Db.Exec(context.Background(), `create table if not exists userdb (username text unique,password text,token text unique,usertype integer,createdat timestamptz);`)
+	_, err = db.Db.Exec(context.Background(), `create table if not exists userdb (username text unique,password text,token text unique,usertype integer,createdat timestamptz,tokenexpiresat timestamptz);`)
+	if err != nil {
+		DbL.Fatalln(err)
+	}
+	_, err = db.Db.Exec(context.Background(), `alter table userdb add column if not exists tokenexpiresat timestamptz;`)
 	if err != nil {
 		DbL.Fatalln(err)
 	}
@@ -44,7 +48,7 @@ func (db *PsqlUserDb) Add(Username string, Password string, UserType int) (err e
 	if err != nil {
 		return
 	}
-	_, err = db.Db.Exec(context.Background(), `insert into userdb (username,password,token,usertype,createdat) values ($1,$2,$3,$4,$5);`, Username, string(bytes), uuid.New().String(), UserType, time.Now())
+	_, err = db.Db.Exec(context.Background(), `insert into userdb (username,password,token,usertype,createdat,tokenexpiresat) values ($1,$2,$3,$4,$5,$6);`, Username, string(bytes), uuid.New().String(), UserType, time.Now(), time.Now().Add(-time.Minute))
 	return
 }
 
@@ -53,15 +57,8 @@ func (db *PsqlUserDb) Delete(username string) (err error) {
 	return
 }
 
-func (db *PsqlUserDb) GetID(username string) (ret int64) {
-	ret = -1
-	row := db.Db.QueryRow(context.Background(), `select userid from userdb where username=$1;`, username)
-	_ = row.Scan(&ret)
-	return
-}
-
 func (db *PsqlUserDb) UpdatePw(Username string, Password string) (err error) {
-	if len(Password) < 5 {
+	if len(Password) <= 5 {
 		return fmt.Errorf("username or password size too small")
 	}
 	bytes, err := bcrypt.GenerateFromPassword([]byte(Password), 10)
@@ -90,24 +87,26 @@ func (db *PsqlUserDb) ChangeType(Username string, Type string) (err error) {
 	return
 }
 
-func (db *PsqlUserDb) GetUsers() (ret []*User) {
+func (db *PsqlUserDb) GetUsers() (ret []*User, err error) {
 	ret = make([]*User, 0)
 
-	rows, err := db.Db.Query(context.Background(), `select * from userdb;`)
+	rows, err := db.Db.Query(context.Background(), `select username,password,token,usertype,createdat from userdb;`)
 	if err != nil {
 		DbL.Println(err)
+		return ret, err
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		var user User
 		err := rows.Scan(&user.Username, &user.Password, &user.Token, &user.UserType, &user.CreatedAt)
 		if err != nil {
 			DbL.Println(err)
-			return
+			return ret, err
 		}
 		ret = append(ret, &user)
 	}
-	return
+	return ret, rows.Err()
 }
 
 func (db *PsqlUserDb) Validate(Username string, Password string) (ut int, b bool) {
@@ -121,8 +120,8 @@ func (db *PsqlUserDb) Validate(Username string, Password string) (ut int, b bool
 	return ut, err == nil
 }
 
-func (db *PsqlUserDb) SetToken(Username string, Token string) (err error) {
-	_, err = db.Db.Exec(context.Background(), `update userdb set token=$1 where username=$2;`, Token, Username)
+func (db *PsqlUserDb) SetToken(Username string, Token string, expiresAt time.Time) (err error) {
+	_, err = db.Db.Exec(context.Background(), `update userdb set token=$1,tokenexpiresat=$2 where username=$3;`, Token, expiresAt.UTC(), Username)
 	return
 }
 
@@ -130,7 +129,7 @@ func (db *PsqlUserDb) ValidateToken(Token string) (user string, ut int, err erro
 	if Token == "" {
 		return "", -1, fmt.Errorf("token is empty")
 	}
-	row := db.Db.QueryRow(context.Background(), `select username,usertype from userdb where token=$1;`, Token)
+	row := db.Db.QueryRow(context.Background(), `select username,usertype from userdb where token=$1 and tokenexpiresat > now();`, Token)
 	err = row.Scan(&user, &ut)
 	if err != nil {
 		return "", -1, err

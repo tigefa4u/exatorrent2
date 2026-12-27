@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { dontstart, Send, SignOut, socket, adminmode, isAdmin, engconfig, fileSize, diskstats, nooftrackersintrackerdb } from './core';
-  import slocation from 'slocation';
+  import { dontstart, Send, SignOut, adminmode, isAdmin, engconfig, fileSize, diskstats, nooftrackersintrackerdb, RequestAndWait, pushToast, safeNumber } from './core';
+  import slocation from '../slocation';
 
   let ds = false;
   if ($dontstart === 'true') {
@@ -16,6 +16,8 @@
 
   let editmode: boolean = false;
   let newpassword: string = '';
+  let pwError: string = '';
+  let changingpw = false;
 
   let diskstatsOpen = false;
   let miscOpen = false;
@@ -24,18 +26,69 @@
   let trdelno: string;
   let srno: string;
 
-  let changepw = () => {
-    if (newpassword.length < 5) {
-      alert('Size of New Password must be more than 5');
+  let changepw = async () => {
+    if (newpassword.length <= 5) {
+      pwError = 'Size of New Password must be more than 5';
+      pushToast('error', pwError);
       return;
     }
-    Send({
-      command: 'updatepw',
-      data1: newpassword
-    });
+    if (changingpw) {
+      return;
+    }
+    changingpw = true;
+    pwError = '';
+    try {
+      const resp = await RequestAndWait(
+        {
+          command: 'updatepw',
+          data1: newpassword
+        },
+        (msg) => msg.type === 'resp' && (msg.state === 'error' || (msg.state === 'success' && msg.message === 'Password updated'))
+      );
+      if (resp.state !== 'success') {
+        pwError = resp.message || 'Could not update password';
+        return;
+      }
+      newpassword = '';
+      editmode = false;
+      await SignOut();
+    } catch (err) {
+      pwError = 'Could not update password: ' + (err instanceof Error ? err.message : 'connection error');
+      pushToast('error', pwError);
+    } finally {
+      changingpw = false;
+    }
+  };
 
-    socket?.readyState === WebSocket.OPEN ? socket?.close() : console.log('socket already closed');
-    SignOut();
+  let trackersBusy = false;
+
+  let deleteTrackers = async (data1: string) => {
+    const prompt = data1 === 'all' ? 'Delete all trackers from TrackerDB? This cannot be undone.' : `Delete ${data1 || 0} trackers from TrackerDB? This cannot be undone.`;
+    if (!confirm(prompt)) {
+      return;
+    }
+    if (trackersBusy) {
+      return;
+    }
+    trackersBusy = true;
+    const expected = data1 === 'all' ? 'Deleted All Trackers from TrackerDB' : `Deleted ${data1} trackers from TrackerDB`;
+    try {
+      const resp = await RequestAndWait(
+        {
+          command: 'deletetrackersintrackerdb',
+          data1,
+          aop: 1
+        },
+        (msg) => msg.type === 'resp' && (msg.state === 'error' || (msg.state === 'success' && msg.message === expected))
+      );
+      if (resp.state === 'success') {
+        Send({ command: 'nooftrackersintrackerdb', aop: 1 });
+      }
+    } catch (err) {
+      pushToast('error', 'Could not delete trackers: ' + (err instanceof Error ? err.message : 'connection error'));
+    } finally {
+      trackersBusy = false;
+    }
   };
 
   let engsettingsOpen = false;
@@ -117,13 +170,16 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-          <button type="button" class="focus:outline-none" on:click={changepw}>
+          <button type="button" class="focus:outline-none" disabled={changingpw} on:click={changepw}>
             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-400 my-2 mx-2 flex-grow" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
             </svg>
           </button>
         {/if}
       </div>
+      {#if pwError !== ''}
+        <p class="text-sm text-red-400 mx-2 break-all">{pwError}</p>
+      {/if}
       <div class="grid grid-flow-col grid-cols-4 pr-2 bg-neutral-800 rounded-md my-2 appearance-none border border-neutral-800 w-full">
         <div class=" bg-neutral-800  col-span-3 appearance-none rounded-md w-full flex-grow px-3 py-2  border-none  text-neutral-300  focus:outline-none">Don't Start Torrents on Add</div>
         <div class="flex items-center justify-end w-full my-2 mr-2">
@@ -194,7 +250,7 @@
           Free: {fileSize($diskstats?.free)}
         </div>
         <div class="m-1 p-1 break-all">
-          Used: {fileSize($diskstats?.used)} ({$diskstats?.usedPercent} %)
+          Used: {fileSize($diskstats?.used)} ({safeNumber($diskstats?.usedPercent)} %)
         </div>
       {/if}
     </div>
@@ -245,13 +301,8 @@
           </div>
           <button
             class="m-2 bg-zinc-800 py-3 max-w-3xl rounded-md justify-center"
-            on:click={() => {
-              Send({
-                command: 'deletetrackersintrackerdb',
-                data1: 'all',
-                aop: 1
-              });
-            }}>Delete All Trackers in TrackerDB</button>
+            disabled={trackersBusy}
+            on:click={() => deleteTrackers('all')}>Delete All Trackers in TrackerDB</button>
           <button
             class="m-2 bg-zinc-800 py-3 max-w-3xl rounded-md justify-center"
             on:click={() => {
@@ -273,13 +324,8 @@
             <button
               type="button"
               class="m-1 bg-zinc-800 py-3 max-w-3xl rounded-md justify-center noHL"
-              on:click={() => {
-                Send({
-                  command: 'deletetrackersintrackerdb',
-                  data1: trdelno,
-                  aop: 1
-                });
-              }}>
+              disabled={trackersBusy}
+              on:click={() => deleteTrackers(trdelno ?? '')}>
               Delete Trackers
             </button>
           </div>

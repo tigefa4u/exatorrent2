@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	"crawshaw.io/sqlite"
-	"crawshaw.io/sqlite/sqlitex"
+	"github.com/go-llsqlite/crawshaw"
+	"github.com/go-llsqlite/crawshaw/sqlitex"
 )
 
 type Sqlite3UserDb struct {
@@ -27,10 +27,27 @@ func (db *Sqlite3UserDb) Open(fp string) {
 		DbL.Fatalln(err)
 	}
 
-	err = sqlitex.ExecScript(db.Db, `create table if not exists userdb (username text unique,password text,token text unique,usertype integer,createdat text);`)
+	err = sqlitex.ExecScript(db.Db, `create table if not exists userdb (username text unique,password text,token text unique,usertype integer,createdat text,tokenexpiresat text);`)
 
 	if err != nil {
 		DbL.Fatalln(err)
+	}
+
+	var hasTokenExpiry bool
+	err = sqlitex.Exec(db.Db, `pragma table_info(userdb);`, func(stmt *sqlite.Stmt) error {
+		if stmt.GetText("name") == "tokenexpiresat" {
+			hasTokenExpiry = true
+		}
+		return nil
+	})
+	if err != nil {
+		DbL.Fatalln(err)
+	}
+	if !hasTokenExpiry {
+		err = sqlitex.ExecScript(db.Db, `alter table userdb add column tokenexpiresat text;`)
+		if err != nil {
+			DbL.Fatalln(err)
+		}
 	}
 }
 
@@ -58,7 +75,8 @@ func (db *Sqlite3UserDb) Add(Username string, Password string, UserType int) (er
 	}
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	err = sqlitex.Exec(db.Db, `insert into userdb (username,password,token,usertype,createdat) values (?,?,?,?,?);`, nil, Username, string(bytes), uuid.New().String(), UserType, time.Now().Format(time.RFC3339))
+	tokenExpiry := time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
+	err = sqlitex.Exec(db.Db, `insert into userdb (username,password,token,usertype,createdat,tokenexpiresat) values (?,?,?,?,?,?);`, nil, Username, string(bytes), uuid.New().String(), UserType, time.Now().Format(time.RFC3339), tokenExpiry)
 	return
 }
 
@@ -70,7 +88,7 @@ func (db *Sqlite3UserDb) Delete(Username string) (err error) {
 }
 
 func (db *Sqlite3UserDb) UpdatePw(Username string, Password string) (err error) {
-	if len(Password) < 5 {
+	if len(Password) <= 5 {
 		return fmt.Errorf("username or password size too small")
 	}
 	bytes, err := bcrypt.GenerateFromPassword([]byte(Password), 10)
@@ -103,14 +121,14 @@ func (db *Sqlite3UserDb) ChangeType(Username string, Type string) (err error) {
 	return
 }
 
-func (db *Sqlite3UserDb) GetUsers() (ret []*User) {
+func (db *Sqlite3UserDb) GetUsers() (ret []*User, err error) {
 	ret = make([]*User, 0)
 	var terr error
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	_ = sqlitex.Exec(
-		db.Db, `select * from userdb;`,
+	err = sqlitex.Exec(
+		db.Db, `select username,password,token,usertype,createdat from userdb;`,
 		func(stmt *sqlite.Stmt) error {
 			var user User
 			user.Username = stmt.GetText("username")
@@ -125,7 +143,7 @@ func (db *Sqlite3UserDb) GetUsers() (ret []*User) {
 			ret = append(ret, &user)
 			return nil
 		})
-	return
+	return ret, err
 }
 
 func (db *Sqlite3UserDb) Validate(Username string, Password string) (ut int, ret bool) {
@@ -134,7 +152,6 @@ func (db *Sqlite3UserDb) Validate(Username string, Password string) (ut int, ret
 	var serr error
 
 	db.mu.Lock()
-	defer db.mu.Unlock()
 	serr = sqlitex.Exec(
 		db.Db, `select usertype,password from userdb where username=?;`,
 		func(stmt *sqlite.Stmt) error {
@@ -143,6 +160,7 @@ func (db *Sqlite3UserDb) Validate(Username string, Password string) (ut int, ret
 			pw = stmt.GetText("password")
 			return nil
 		}, Username)
+	db.mu.Unlock()
 
 	if serr != nil {
 		return -1, false
@@ -163,13 +181,13 @@ func (db *Sqlite3UserDb) ValidateToken(Token string) (user string, ut int, err e
 	db.mu.Lock()
 	defer db.mu.Unlock()
 	err = sqlitex.Exec(
-		db.Db, `select usertype,username from userdb where token=?;`,
+		db.Db, `select usertype,username from userdb where token=? and tokenexpiresat > ?;`,
 		func(stmt *sqlite.Stmt) error {
 			exists = true
 			ut = stmt.ColumnInt(0)
 			user = stmt.GetText("username")
 			return nil
-		}, Token)
+		}, Token, time.Now().UTC().Format(time.RFC3339))
 
 	if err != nil {
 		return "", -1, err
@@ -183,9 +201,9 @@ func (db *Sqlite3UserDb) ValidateToken(Token string) (user string, ut int, err e
 	return
 }
 
-func (db *Sqlite3UserDb) SetToken(Username string, Token string) (err error) {
+func (db *Sqlite3UserDb) SetToken(Username string, Token string, expiresAt time.Time) (err error) {
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	err = sqlitex.Exec(db.Db, `update userdb set token=? where username=?;`, nil, Token, Username)
+	err = sqlitex.Exec(db.Db, `update userdb set token=?,tokenexpiresat=? where username=?;`, nil, Token, expiresAt.UTC().Format(time.RFC3339), Username)
 	return
 }

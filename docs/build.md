@@ -1,50 +1,118 @@
 # Build Docs
-This Documents how to build `exatorrent` from sources .
 
-`exatorrent` is written in [Go](https://golang.org) . As such you need `go` to be installed in order to compile .
+`exatorrent` is written in [Go](https://go.dev/) and ships an embedded web client
+written in [Svelte](https://svelte.dev/) and [TypeScript](https://www.typescriptlang.org/).
+The web client is bundled with [esbuild](https://esbuild.github.io/) and embedded
+into the final binary with Go's [embed](https://pkg.go.dev/embed).
 
-`exatorrent` is dependent on [sqlite3](https://www.sqlite.org) ( used as database ) and [libutp](https://github.com/anacrolix/go-libutp) ( used for uTP connections ) . As such , you also require C and C++ compilers to be installed in order to compile . [gcc](https://gcc.gnu.org/) is preferred but [clang](https://clang.llvm.org/) also compiles well . There is no need to install any `devel` packages or `sqlite` or headers in system to compile `exatorrent` , as Source comes bundeled with drivers [`crawshaw/sqlite`](https://github.com/crawshaw/sqlite) and [`libutp`](https://github.com/anacrolix/go-libutp) and C compiler is used to compile cgo code .
-
-
-`exatorrent` comes with beautiful , small and performant Web Client . It is written in  [Svelte](https://svelte.dev/) + [TypeScript](https://www.typescriptlang.org/) . It gets bundled with amazing [esbuild](https://esbuild.github.io/) and the built web client is then embedded within the binary using Go's [embed](https://pkg.go.dev/embed) . [Node.js](https://nodejs.org/) is thus required to build Web Client . Note that Node.js is required only to build Web Client written in Svelte and not required thereafter (i.e exatorrent is not dependent on Node.js and Node.js in only required to build Web Client ).
-
-
-For sake of Convenience although not necessary to build `exatorrent` , Build commands of `exatorrent` are written in [Makefile](../Makefile) . Install [`make`](https://www.gnu.org/software/make/) to execute make commands . Note that you can also manually type build commands instead of using `make` .
-
+SQLite (used by default for the database) and
+[libutp](https://github.com/anacrolix/go-libutp) (used for uTP connections) are
+compiled through cgo. You therefore need a C and C++ compiler. Both
+dependencies bundle their own C sources, so no system SQLite headers are
+required.
 
 ## Requirements
 
-* [go](https://golang.org)
-* [gcc](https://gcc.gnu.org/)
-* [make](https://www.gnu.org/software/make/) ( to execute make commands )
+The project's toolchain is pinned with [mise](https://mise.jdx.dev/):
 
-Requirements to build Web Client :
-* [Node.js](https://nodejs.org/) (`node` and `npm` must be available )
+* [mise](https://mise.jdx.dev/getting-started.html) (recommended)
+* [gcc](https://gcc.gnu.org/) or another C/C++ compiler (clang also works)
+* [make](https://www.gnu.org/software/make/) (optional, used by the Makefile)
 
-## Build
-Since Web Client will be embedded within final binary , Web Client needs to be built first .
+`mise.toml` currently selects Go `1.27.5` and Node.js `26.15.1`. `mise.lock`
+records the exact archives and checksums for every supported platform. Node.js
+is only needed to build the web client; the final binary does not need it at
+runtime.
 
-Web Client can be built by :
+## Local development with mise
+
+This follows the official mise workflow for
+[using mise in an existing project](https://mise.jdx.dev/walkthrough.html#use-mise-in-an-existing-project).
+
+Install the tools declared by the project, then install the Go modules and web
+dependencies:
+
+```bash
+mise install
+mise run install
+```
+
+Build the web client and application, or build and run the app locally:
+
+```bash
+mise run build   # web client + application
+mise run dev     # build the web client, build the app, then run it
+```
+
+Useful mise tasks:
+
+| Task | Command | Purpose |
+| --- | --- | --- |
+| `install` | `mise run install` | Download Go modules and install web dependencies with `npm ci` |
+| `web` | `mise run web` | Build the embedded web client |
+| `web-watch` | `mise run web-watch` | Rebuild the web client when sources change |
+| `app` | `mise run app` | Build the Go application with the Makefile |
+| `build` | `mise run build` | Build the web client, then the application |
+| `dev` | `mise run dev` | Build the web client and application, then run it |
+| `test` | `mise run test` | Run Go tests |
+| `check` | `mise run check` | Run `go vet` and `svelte-check` |
+
+Run `mise tasks ls` to list them and `mise run --dry-run dev` to preview a task.
+Because the web client is embedded in the binary, rebuild and restart the app
+to see frontend changes. `mise run web-watch` is useful when you are building the
+app separately or serving the web client in another way.
+
+Keep personal tool or environment overrides out of Git with `mise.local.toml`:
+
+```bash
+mise use --env local node@26
+```
+
+The local file is ignored by `.gitignore`. To refresh the committed tool
+lockfile after changing `mise.toml`, run:
+
+```bash
+mise lock --bump
+```
+
+See the mise [lockfile docs](https://mise.jdx.dev/dev-tools/mise-lock.html) for
+details on how the committed lockfile is used.
+
+## Build without mise
+
+The Makefile remains available for environments where mise is not installed:
 
 ```bash
 make web
-```
-
-After building web client , `exatorrent` can be built by :
-```bash
 make app
 ```
 
-You can see built `exatorrent` in `build` directory .
+The executable is written to `build/exatorrent`. To run the same steps manually:
 
-If you don't have `make` installed , you can execute these commands manually to build exatorrent :
 ```bash
-cd internal/web && npm install && npm run build
+cd internal/web
+npm ci
+npm run build
 cd ../..
-env CGO_ENABLED=1 go build -trimpath -buildmode=pie -ldflags '-extldflags "-static -s -w"' -o  build/exatorrent exatorrent.go
+env CGO_ENABLED=1 go build -trimpath -buildmode=pie \
+  -ldflags '-s -w' \
+  -o build/exatorrent .
 ```
-## Notes 
-* See [Building Docker/Podman Images](./docker.md#building-podman--docker-container-image) if you want to build `exatorrent` Docker / Podman Images .
-* If you don't want to build Web Client or want to skip building Web Client , you can do it by creating empty / dummy `index.html` file at `internal/web/build` directory ( Create `build` folder if it didn't exist ) .  Note that Web Client will not be available then .
 
+The web client must be built before the final binary if you want the full UI.
+The repository keeps a placeholder at `internal/web/build/.gitkeep`, so Go
+tests and compilation still work from a clean checkout before the web client
+has been built; the UI is simply unavailable until `make web` or
+`mise run web` runs.
 
+The local `make app` target links against the host C library, which keeps
+local builds reliable with cgo DNS lookups. The release targets (`make
+app-linux-*`) and the Docker build remain statically linked for distribution.
+
+## Notes
+
+* See [Building Docker/Podman Images](./docker.md#building-podman--docker-container-image)
+  for container builds.
+* The web build uses Tailwind CSS 4's PostCSS plugin from `internal/web/src/index.css`
+  and the Svelte 5 compiler directly for TypeScript. `npm run check` runs
+  `svelte-check` against the same setup.

@@ -2,9 +2,11 @@ package db
 
 import (
 	"context"
+	"errors"
 
 	"github.com/anacrolix/torrent/metainfo"
-	"github.com/jackc/pgx/v4/pgxpool"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type PsqlLsDb struct {
@@ -13,7 +15,7 @@ type PsqlLsDb struct {
 
 func (db *PsqlLsDb) Open(dburl string) {
 	var err error
-	db.Db, err = pgxpool.Connect(context.Background(), dburl)
+	db.Db, err = openPsqlPool(dburl)
 	if err != nil {
 		DbL.Fatalln(err)
 	}
@@ -38,9 +40,14 @@ func (db *PsqlLsDb) Unlock(m metainfo.Hash) (err error) {
 	return
 }
 
-func (db *PsqlLsDb) IsLocked(m string) (b bool) {
-	if db.Db.QueryRow(context.Background(), `select true from lockstatedb where infohash=$1;`, m).Scan(&b) != nil {
-		return false
+func (db *PsqlLsDb) IsLocked(m string) (bool, error) {
+	var b bool
+	err := db.Db.QueryRow(context.Background(), `select true from lockstatedb where infohash=$1;`, m).Scan(&b)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
 	}
-	return
+	if err != nil {
+		return false, err
+	}
+	return b, nil
 }

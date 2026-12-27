@@ -16,7 +16,7 @@ import (
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/shirou/gopsutil/disk"
+	"github.com/shirou/gopsutil/v4/disk"
 )
 
 var upgrader = websocket.Upgrader{
@@ -35,8 +35,17 @@ const (
 	pingPeriod = (pongWait * 9) / 10
 
 	// Maximum message size allowed from peer.
-	maxMessageSize = 31457280 // 30 MB
+	maxMessageSize = 8388608 // 8 MB
 )
+
+func isStreamingCommand(command string) bool {
+	switch command {
+	case "getalltorrents", "gettorrents", "gettorrentinfo":
+		return true
+	default:
+		return false
+	}
+}
 
 func SocketAPI(w http.ResponseWriter, r *http.Request) {
 	username, usertype, _, err := authHelper(w, r)
@@ -101,7 +110,21 @@ func SocketAPI(w http.ResponseWriter, r *http.Request) {
 			_ = Uc.SendMsg("resp", "error", "incorrect request")
 			continue
 		}
-		go wshandler(Uc, &resp)
+		req := resp
+		if isStreamingCommand(req.Command) {
+			if !Uc.StreamStart.TryLock() {
+				_ = Uc.SendMsg("resp", "error", "stream already active")
+				continue
+			}
+			go func() {
+				defer Uc.StreamStart.Unlock()
+				wshandler(Uc, &req)
+			}()
+		} else {
+			Uc.CommandMu.Lock()
+			wshandler(Uc, &req)
+			Uc.CommandMu.Unlock()
+		}
 	}
 }
 
@@ -126,7 +149,7 @@ func wshandler(uc *UserConn, req *ConReq) {
 		case "deletetorrent":
 		//
 		case "adduser":
-			if !(len(req.Data1) > 5 || len(req.Data2) > 5) {
+			if !(len(req.Data1) > 5 && len(req.Data2) > 5) {
 				_ = uc.SendMsg("resp", "error", "length of username and password must be more than 5")
 				return
 			}
@@ -157,14 +180,14 @@ func wshandler(uc *UserConn, req *ConReq) {
 				_ = uc.SendMsg("resp", "error", "you cannot remove yourself")
 				return
 			}
-			err := Engine.UDb.Delete(req.Data1)
-			if err != nil {
-				_ = uc.SendMsg("resp", "error", "Error Removing User from Database")
-				return
-			}
-			err = Engine.TUDb.RemoveAll(req.Data1)
+			err := Engine.TUDb.RemoveAll(req.Data1)
 			if err != nil {
 				_ = uc.SendMsg("resp", "error", "Error Deleting User Records from Database")
+				return
+			}
+			err = Engine.UDb.Delete(req.Data1)
+			if err != nil {
+				_ = uc.SendMsg("resp", "error", "Error Removing User from Database")
 				return
 			}
 			MainHub.RemoveUser(req.Data1)
@@ -190,6 +213,7 @@ func wshandler(uc *UserConn, req *ConReq) {
 					if terr != nil {
 						Warn.Println(terr)
 						Warn.Println("Non Torrent Directories found in ", Dirconfig.TrntDir, file, file.Name())
+						continue
 					}
 					lt = append(lt, tm)
 				} else {
@@ -223,6 +247,7 @@ func wshandler(uc *UserConn, req *ConReq) {
 					if terr != nil {
 						Warn.Println(terr)
 						Warn.Println("Non Torrent Directories found in ", Dirconfig.TrntDir, file, file.Name())
+						continue
 					}
 					lt = append(lt, tm)
 				} else {
@@ -233,14 +258,23 @@ func wshandler(uc *UserConn, req *ConReq) {
 			return
 		case "listtorrentsforuser":
 			if req.Data1 != "" {
-				ret, _ := json.Marshal(DataMsg{Type: "torrentsforuser", Data: Engine.TUDb.ListTorrents(req.Data1)})
+				torrents, err := Engine.TUDb.ListTorrents(req.Data1)
+				if err != nil {
+					_ = uc.SendMsg("resp", "error", "error reading torrents")
+					return
+				}
+				ret, _ := json.Marshal(DataMsg{Type: "torrentsforuser", Data: torrents})
 				_ = uc.Send(ret)
 			} else {
 				_ = uc.SendMsg("resp", "error", "username is empty")
 			}
 			return
 		case "getusers":
-			retusers := Engine.UDb.GetUsers()
+			retusers, err := Engine.UDb.GetUsers()
+			if err != nil {
+				_ = uc.SendMsg("resp", "error", "error reading users")
+				return
+			}
 			ret, _ := json.Marshal(DataMsg{Type: "users", Data: retusers})
 			_ = uc.Send(ret)
 			return
@@ -259,12 +293,14 @@ func wshandler(uc *UserConn, req *ConReq) {
 			err := Engine.UDb.UpdatePw(req.Data1, req.Data2)
 			if err != nil {
 				_ = uc.SendMsg("resp", "error", err.Error())
+				return
 			}
-			MainHub.RemoveUser(req.Data1)
-			err = Engine.UDb.SetToken(req.Data1, uuid.New().String())
+			err = Engine.UDb.SetToken(req.Data1, uuid.New().String(), time.Now().Add(-time.Hour))
 			if err != nil {
 				_ = uc.SendMsg("resp", "error", err.Error())
+				return
 			}
+			MainHub.RemoveUser(req.Data1)
 			_ = uc.SendMsg("resp", "success", "Password of "+req.Data1+" updated")
 			return
 		case "revoketoken":
@@ -279,11 +315,12 @@ func wshandler(uc *UserConn, req *ConReq) {
 				_ = uc.SendMsg("resp", "error", "request error")
 				return
 			}
-			MainHub.RemoveUser(req.Data1)
-			err := Engine.UDb.SetToken(req.Data1, uuid.New().String())
+			err := Engine.UDb.SetToken(req.Data1, uuid.New().String(), time.Now().Add(-time.Hour))
 			if err != nil {
 				_ = uc.SendMsg("resp", "error", err.Error())
+				return
 			}
+			MainHub.RemoveUser(req.Data1)
 			_ = uc.SendMsg("resp", "success", "revoked token of "+req.Data1)
 			return
 		case "changeusertype":
@@ -298,11 +335,16 @@ func wshandler(uc *UserConn, req *ConReq) {
 				Warn.Println("Usertype change request of ", uc.Username, " failed")
 				return
 			}
-			MainHub.RemoveUser(req.Data1)
+			if req.Data2 != "admin" && req.Data2 != "user" && req.Data2 != "disabled" {
+				_ = uc.SendMsg("resp", "error", "unknown usertype")
+				return
+			}
 			err := Engine.UDb.ChangeType(req.Data1, req.Data2)
 			if err != nil {
 				_ = uc.SendMsg("resp", "error", err.Error())
+				return
 			}
+			MainHub.RemoveUser(req.Data1)
 			_ = uc.SendMsg("resp", "success", "changed usertype of "+req.Data1+" to "+req.Data2)
 			Info.Println(uc.Username, "has changed usertype of ", req.Data1, " to ", req.Data2)
 			return
@@ -311,8 +353,8 @@ func wshandler(uc *UserConn, req *ConReq) {
 			_ = uc.Send(ret)
 			return
 		case "machstats":
-			MachStats.LoadStats(".")
-			ret, _ := json.Marshal(DataMsg{Type: "machstats", Data: MachStats})
+			stats := loadMachStats(".")
+			ret, _ := json.Marshal(DataMsg{Type: "machstats", Data: stats})
 			_ = uc.Send(ret)
 			return
 		case "torcstatus":
@@ -337,57 +379,40 @@ func wshandler(uc *UserConn, req *ConReq) {
 				_ = uc.SendMsg("resp", "error", "error decoding config file")
 				return
 			}
-			var newconfig EngConfig
+			Configmu.Lock()
+			newconfig := Engine.Econfig
+			Configmu.Unlock()
 			berr = json.Unmarshal(configfile, &newconfig)
 			if berr != nil {
 				_ = uc.SendMsg("resp", "error", "error decoding config file")
 				return
 			}
+			if err := newconfig.Validate(); err != nil {
+				_ = uc.SendMsg("resp", "error", err.Error())
+				return
+			}
 			Configmu.Lock()
-			if Engine.Econfig.ListenCompletion != newconfig.ListenCompletion {
+			oldListen := Engine.Econfig.ListenCompletion
+			Engine.Econfig = newconfig
+			Configmu.Unlock()
+			if oldListen != newconfig.ListenCompletion {
 				if newconfig.ListenCompletion == false {
-					for _, eachchan := range Engine.onCloseMap {
-						if eachchan != nil {
-							eachchan.Set()
-							eachchan.Clear()
-						}
-					}
+					cancelAllCompletionWatches()
 				} else {
 					trntlist := Engine.Torc.Torrents()
 					for _, eachtrnt := range trntlist {
 						if eachtrnt != nil {
-							infohash := eachtrnt.InfoHash()
-							go func() {
-								if _, ok := Engine.onCloseMap[infohash]; !ok {
-									Engine.onCloseMap[infohash] = &eachtrnt.Complete
-									Info.Println("Listening for Completion of Torrent ", infohash)
-									<-eachtrnt.Complete.On()
-									delete(Engine.onCloseMap, infohash)
-
-									_, err := Engine.TorDb.GetTorrent(infohash)
-									if err != nil {
-										Info.Println(infohash, " Removed")
-									} else {
-										Info.Println(infohash, " Completed")
-										hpu := Engine.Econfig.GetHPU()
-										if hpu != "" {
-											trntname := ""
-											if eachtrnt != nil {
-												trntname = eachtrnt.Name()
-											}
-											sendPostReq(infohash, hpu, trntname)
-										}
-									}
-								}
-							}()
+							registerCompletionWatch(eachtrnt.InfoHash(), eachtrnt, "", false)
 						}
 					}
 				}
 			}
-			Engine.Econfig = newconfig
-			_ = Engine.Econfig.WriteConfig()
+			if err := newconfig.WriteConfig(); err != nil {
+				Warn.Println("Error writing engine config:", err)
+				_ = uc.SendMsg("resp", "error", "error writing config file")
+				return
+			}
 			Info.Println("Torrent Configuration has been Updated by ", uc.Username)
-			Configmu.Unlock()
 			_ = uc.SendMsg("resp", "success", "New Torrent Config File has been set successfully")
 			return
 		case "listusersfortorrent":
@@ -396,7 +421,12 @@ func wshandler(uc *UserConn, req *ConReq) {
 				_ = uc.SendMsg("resp", "error", "listusersfortorrent: infohash couldn't be parsed "+req.Data1)
 				return
 			}
-			ret, _ := json.Marshal(DataMsg{Type: "usersfortorrent", Infohash: ih.HexString(), Data: Engine.TUDb.ListUsers(ih)})
+			users, err := Engine.TUDb.ListUsers(ih)
+			if err != nil {
+				_ = uc.SendMsg("resp", "error", "error reading torrent users")
+				return
+			}
+			ret, _ := json.Marshal(DataMsg{Type: "usersfortorrent", Infohash: ih.HexString(), Data: users})
 			_ = uc.Send(ret)
 			return
 		case "listuserconns":
@@ -453,7 +483,12 @@ func wshandler(uc *UserConn, req *ConReq) {
 			}
 			return
 		case "nooftrackersintrackerdb":
-			ret, _ := json.Marshal(DataMsg{Type: "nooftrackersintrackerdb", Data: Engine.TrackerDB.Count()})
+			count, err := Engine.TrackerDB.Count()
+			if err != nil {
+				_ = uc.SendMsg("resp", "error", "error reading tracker count")
+				return
+			}
+			ret, _ := json.Marshal(DataMsg{Type: "nooftrackersintrackerdb", Data: count})
 			_ = uc.Send(ret)
 			return
 		case "deletetrackersintrackerdb":
@@ -606,7 +641,7 @@ func wshandler(uc *UserConn, req *ConReq) {
 			return
 		}
 		if uc.IsAdmin && req.Aop == 1 {
-			go DeleteFilePath("", ih, req.Data2)
+			go DeleteFilePath("", ih, req.Data2, uc.Username)
 			return
 		}
 		go DeleteFilePath(uc.Username, ih, req.Data2)
@@ -618,7 +653,7 @@ func wshandler(uc *UserConn, req *ConReq) {
 			return
 		}
 		if uc.IsAdmin && req.Aop == 1 {
-			go DeleteTorrent("", ih)
+			go DeleteTorrent("", ih, uc.Username)
 			return
 		}
 		go DeleteTorrent(uc.Username, ih)
@@ -631,7 +666,7 @@ func wshandler(uc *UserConn, req *ConReq) {
 			return
 		}
 		if uc.IsAdmin && req.Aop == 1 {
-			go RemoveTorrent("", ih)
+			go RemoveTorrent("", ih, uc.Username)
 			return
 		}
 		go RemoveTorrent(uc.Username, ih)
@@ -643,7 +678,11 @@ func wshandler(uc *UserConn, req *ConReq) {
 			return
 		}
 		if uc.IsAdmin && req.Aop == 1 {
-			go AbandonTorrent(req.Data2, ih)
+			if req.Data2 == "" {
+				_ = uc.SendMsg("resp", "error", "username is empty")
+				return
+			}
+			go AbandonTorrent(req.Data2, ih, uc.Username)
 			return
 		}
 		go AbandonTorrent(uc.Username, ih)
@@ -654,8 +693,11 @@ func wshandler(uc *UserConn, req *ConReq) {
 		defer uc.Streamers.Dec()
 		defer uc.Stream.Unlock()
 
-		lt := Engine.TUDb.ListTorrents(uc.Username)
-		var err error
+		lt, err := Engine.TUDb.ListTorrents(uc.Username)
+		if err != nil {
+			_ = uc.SendMsg("resp", "error", "error reading torrents")
+			return
+		}
 		Info.Println("Starting gettorrents for ", uc.Username)
 		for uc.Streamers.Get() == 1 {
 			err = uc.Send(GetTorrents(lt))
@@ -669,7 +711,12 @@ func wshandler(uc *UserConn, req *ConReq) {
 		Info.Println("Stopped gettorrents for ", uc.Username)
 		return
 	case "listtorrents":
-		_ = uc.Send(GetTorrents(Engine.TUDb.ListTorrents(uc.Username)))
+		lt, err := Engine.TUDb.ListTorrents(uc.Username)
+		if err != nil {
+			_ = uc.SendMsg("resp", "error", "error reading torrents")
+			return
+		}
+		_ = uc.Send(GetTorrents(lt))
 		return
 	case "gettorrentinfo":
 		uc.Streamers.Inc()
@@ -857,7 +904,13 @@ func wshandler(uc *UserConn, req *ConReq) {
 			}
 		}
 
-		ret, _ := json.Marshal(DataMsg{Type: "torrentlockstate", Infohash: ih.HexString(), Data: Engine.LsDb.IsLocked(ih.HexString())})
+		locked, lerr := Engine.LsDb.IsLocked(ih.HexString())
+		if lerr != nil {
+			Warn.Println("istorrentlocked error:", lerr)
+			_ = uc.SendMsg("resp", "error", "error checking torrent lock state")
+			return
+		}
+		ret, _ := json.Marshal(DataMsg{Type: "torrentlockstate", Infohash: ih.HexString(), Data: locked})
 		_ = uc.Send(ret)
 		return
 	case "toggletorrentlock":
@@ -872,6 +925,10 @@ func wshandler(uc *UserConn, req *ConReq) {
 				_ = uc.SendMsg("resp", "error", "torrent doesn't exist")
 				return
 			}
+			if !isTorrentOwnerOrAdmin(uc.Username, ih) {
+				_ = uc.SendMsg("resp", "error", "only torrent owner can change torrent lock")
+				return
+			}
 		} else {
 			_, err = os.Stat(filepath.Join(Dirconfig.TrntDir, ih.HexString()))
 			if err != nil {
@@ -880,7 +937,13 @@ func wshandler(uc *UserConn, req *ConReq) {
 			}
 		}
 
-		if Engine.LsDb.IsLocked(ih.HexString()) {
+		locked, lerr := Engine.LsDb.IsLocked(ih.HexString())
+		if lerr != nil {
+			Warn.Println("toggletorrentlock error:", lerr)
+			_ = uc.SendMsg("resp", "error", "error checking torrent lock state")
+			return
+		}
+		if locked {
 			_ = Engine.LsDb.Unlock(ih)
 			Info.Println("lock of torrent ", ih.HexString(), " is set to false by ", uc.Username)
 			_ = uc.SendMsgU("resp", "success", ih.HexString(), "lock of torrent "+ih.HexString()+" is set to false")
@@ -934,10 +997,36 @@ func wshandler(uc *UserConn, req *ConReq) {
 		}
 		return
 	case "updatepw":
+		if len(req.Data1) <= 5 {
+			_ = uc.SendMsg("resp", "error", "length of password must be more than 5")
+			return
+		}
 		err := Engine.UDb.UpdatePw(uc.Username, req.Data1)
 		if err != nil {
 			_ = uc.SendMsg("resp", "error", err.Error())
+			return
 		}
+		_ = Engine.UDb.SetToken(uc.Username, uuid.New().String(), time.Now().Add(-time.Hour))
+		_ = uc.SendMsg("resp", "success", "Password updated")
+		MainHub.RemoveUser(uc.Username)
+		return
+	case "getdownloadtoken":
+		ih, err := MetafromHex(req.Data1)
+		if err != nil {
+			_ = uc.SendMsg("resp", "error", "getdownloadtoken: infohash couldn't be parsed "+req.Data1)
+			return
+		}
+		if !uc.IsAdmin && !Engine.TUDb.HasUser(uc.Username, ih.HexString()) {
+			_ = uc.SendMsg("resp", "error", "torrent doesn't exist")
+			return
+		}
+		token, err := downloadTokens.Issue(uc.Username, ih, req.Data2)
+		if err != nil {
+			_ = uc.SendMsg("resp", "error", "couldn't create download token: "+err.Error())
+			return
+		}
+		ret, _ := json.Marshal(DataMsg{Type: "downloadtoken", Infohash: ih.HexString(), Data: token})
+		_ = uc.Send(ret)
 		return
 	case "stopstream":
 		uc.StopStream()

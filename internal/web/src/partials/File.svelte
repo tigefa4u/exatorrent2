@@ -1,26 +1,43 @@
 <script lang="ts">
-  import { Send, fileviewpath, fileviewinfohash, fsfileinfo, fileType, socket, fileSize, filepagediscon } from './core';
-  import slocation from 'slocation';
+  import { Send, Connect, fileviewpath, fileviewinfohash, fsfileinfo, fileType, fileSize, downloadToken, isDisConnected, apiFileUrl } from './core';
+  import slocation from '../slocation';
   import { onDestroy, onMount } from 'svelte';
 
   let stream = false;
   let ft = 'unknown';
+  let wasDisconnected = false;
 
-  onMount(() => {
-    if (socket == null || socket == undefined || socket?.readyState === WebSocket.CLOSED) {
-      slocation.goto('/');
-    }
+  $: fileUrl = apiFileUrl(stream ? 'stream' : 'torrent', $fileviewinfohash, $fileviewpath);
+  $: fileUrlWithToken = apiFileUrl(stream ? 'stream' : 'torrent', $fileviewinfohash, $fileviewpath, { token: $downloadToken });
+
+  let requestFileInfo = () => {
+    downloadToken.set('');
     Send({
       command: 'getfsfileinfo',
       data1: $fileviewinfohash,
       data2: $fileviewpath
     });
-    filepagediscon.set(true);
+    Send({
+      command: 'getdownloadtoken',
+      data1: $fileviewinfohash,
+      data2: $fileviewpath
+    });
+  };
+
+  onMount(() => {
+    Connect();
+    requestFileInfo();
     ft = fileType($fileviewpath);
   });
 
+  $: if ($isDisConnected !== wasDisconnected) {
+    wasDisconnected = $isDisConnected;
+    if ($isDisConnected === false) {
+      requestFileInfo();
+    }
+  }
+
   onDestroy(() => {
-    filepagediscon.set(false);
     document.title = 'exatorrent';
   });
 </script>
@@ -55,9 +72,9 @@
   <div class="flex justify-center">
     <!-- svelte-ignore a11y-media-has-caption -->
     {#if ft === 'video'}
-      <video controls src="/api/{stream ? 'stream' : 'torrent'}/{$fileviewinfohash}/{$fileviewpath}" />
+      <video controls src={fileUrl}></video>
     {:else if ft === 'audio'}
-      <audio controls src="/api/{stream ? 'stream' : 'torrent'}/{$fileviewinfohash}/{$fileviewpath}" />
+      <audio controls src={fileUrl}></audio>
     {/if}
   </div>
 
@@ -76,18 +93,18 @@
   </div>
 
   {#if ft === 'video' || ft === 'audio'}
-    <a href="vlc://{location.origin}/api/{stream ? 'stream' : 'torrent'}/{$fileviewinfohash}/{$fileviewpath}?token={localStorage.getItem('exasession')}" target="_blank" rel="noopener noreferrer">
+    <a href="vlc://{location.origin}{fileUrlWithToken}" target="_blank" rel="noopener noreferrer">
       <button class="bg-yellow-700 w-full my-2 flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white focus:outline-none"> Play in VLC </button>
     </a>
 
-    <a href="intent://{location.host}/api/{stream ? 'stream' : 'torrent'}/{$fileviewinfohash}/{$fileviewpath}?token={localStorage.getItem('exasession')}#Intent;type=video/any;package=is.xyz.mpv;scheme={location.protocol.slice(0, -1)};end;" target="_blank" rel="noopener noreferrer">
+    <a href="intent://{location.host}{fileUrlWithToken}#Intent;type=video/any;package=is.xyz.mpv;scheme={location.protocol.slice(0, -1)};end;" target="_blank" rel="noopener noreferrer">
       <button class="flex md:hidden  bg-purple-700 w-full my-2 justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white focus:outline-none"> Play in MPV </button>
     </a>
   {/if}
 
-  <input type="text" class="bg-zinc-700 rounded-md  w-full my-2 py-2 px-4 text-sm text-neutral-300 truncate" disabled value="{location.origin}/api/{stream ? 'stream' : 'torrent'}/{$fileviewinfohash}/{$fileviewpath}" />
+  <input type="text" class="bg-zinc-700 rounded-md  w-full my-2 py-2 px-4 text-sm text-neutral-300 truncate" disabled value="{location.origin}{fileUrl}" />
 
-  <a href="{location.origin}/api/{stream ? 'stream' : 'torrent'}/{$fileviewinfohash}/{$fileviewpath}?token={localStorage.getItem('exasession')}" target="_blank" rel="noopener noreferrer" download>
+  <a href="{location.origin}{fileUrlWithToken}" target="_blank" rel="noopener noreferrer" download>
     <button type="button" class="w-full my-3 flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-900 focus:outline-none"> Download </button>
   </a>
 </div>

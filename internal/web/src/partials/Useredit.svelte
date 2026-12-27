@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import slocation from 'slocation';
+  import slocation from '../slocation';
 
   onMount(() => {
     console.log('on mount');
@@ -8,7 +8,7 @@
     utchangeallowed = true;
   });
 
-  import { Send } from './core';
+  import { Send, RequestAndWait, pushToast } from './core';
 
   export let username = '';
   export let timestring = '';
@@ -18,6 +18,34 @@
   let usereditmode = false;
   let newpw = '';
   let utchangeallowed = false;
+  let removingUser = false;
+
+  let removeUser = async () => {
+    if (!confirm(`Remove user "${username}"? This cannot be undone.`)) {
+      return;
+    }
+    if (removingUser) {
+      return;
+    }
+    removingUser = true;
+    try {
+      const resp = await RequestAndWait(
+        {
+          command: 'removeuser',
+          data1: username,
+          aop: 1
+        },
+        (msg) => msg.type === 'resp' && (msg.state === 'error' || (msg.state === 'success' && msg.message === `${username} User Removed`))
+      );
+      if (resp.state === 'success') {
+        Send({ command: 'getusers', aop: 1 });
+      }
+    } catch (err) {
+      pushToast('error', 'Could not remove user: ' + (err instanceof Error ? err.message : 'connection error'));
+    } finally {
+      removingUser = false;
+    }
+  };
 
   let updateuser = () => {
     if (newpw?.length > 5) {
@@ -62,13 +90,8 @@
         <button
           type="button"
           class="flex p-2 rounded-md bg-red-900 focus:outline-none flex-shrink-0 mx-1 noHL"
-          on:click={() => {
-            Send({
-              command: 'removeuser',
-              data1: username,
-              aop: 1
-            });
-          }}>
+          disabled={removingUser}
+          on:click={removeUser}>
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>

@@ -1,5 +1,5 @@
-//go:build cgo && !nosqlite
-// +build cgo,!nosqlite
+//go:build cgo
+// +build cgo
 
 package db
 
@@ -7,9 +7,10 @@ import (
 	"path/filepath"
 	"sync"
 
-	"crawshaw.io/sqlite"
-	"crawshaw.io/sqlite/sqlitex"
+	"github.com/go-llsqlite/crawshaw"
+	"github.com/go-llsqlite/crawshaw/sqlitex"
 
+	g "github.com/anacrolix/generics"
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/anacrolix/torrent/storage"
 )
@@ -48,14 +49,21 @@ func (me *sqlitePieceCompletion) Get(pk metainfo.PieceKey) (c storage.Completion
 	return
 }
 
-func (me *sqlitePieceCompletion) Set(pk metainfo.PieceKey, b bool) error {
+func (me *sqlitePieceCompletion) Set(pk metainfo.PieceKey, complete g.Option[bool]) error {
 	me.mu.Lock()
 	defer me.mu.Unlock()
+	if !complete.Ok {
+		return sqlitex.Exec(
+			me.db,
+			`delete from pcomp where infohash=? and pindex=?;`,
+			nil,
+			pk.InfoHash.HexString(), pk.Index)
+	}
 	return sqlitex.Exec(
 		me.db,
 		`insert into pcomp (infohash,pindex,complete) values (?,?,?) on conflict (infohash,pindex) do update set complete=?;`,
 		nil,
-		pk.InfoHash.HexString(), pk.Index, b, b)
+		pk.InfoHash.HexString(), pk.Index, complete.Value, complete.Value)
 }
 
 func (me *sqlitePieceCompletion) Delete(m metainfo.Hash) {

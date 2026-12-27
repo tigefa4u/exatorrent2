@@ -1,11 +1,13 @@
+//go:build cgo
+
 package db
 
 import (
 	"sync"
 
-	"crawshaw.io/sqlite"
-	"crawshaw.io/sqlite/sqlitex"
 	"github.com/anacrolix/torrent/metainfo"
+	"github.com/go-llsqlite/crawshaw"
+	"github.com/go-llsqlite/crawshaw/sqlitex"
 )
 
 type SqliteFSDb struct {
@@ -21,7 +23,7 @@ func (db *SqliteFSDb) Open(fp string) {
 		DbL.Fatalln(err)
 	}
 
-	err = sqlitex.ExecScript(db.Db, `create table if not exists filestatedb (filepath text,infohash text, unique(filepath, infohash));`)
+	err = sqlitex.ExecScript(db.Db, `create table if not exists filestatedb (filepath text,infohash text, unique(filepath, infohash)); create index if not exists filestatedb_infohash_idx on filestatedb(infohash);`)
 
 	if err != nil {
 		DbL.Fatalln(err)
@@ -44,18 +46,18 @@ func (db *SqliteFSDb) Add(fp string, ih metainfo.Hash) (err error) {
 	return
 }
 
-func (db *SqliteFSDb) Get(ih metainfo.Hash) (ret []string) {
+func (db *SqliteFSDb) Get(ih metainfo.Hash) (ret []string, err error) {
 	ret = make([]string, 0)
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	_ = sqlitex.Exec(
+	err = sqlitex.Exec(
 		db.Db, `select filepath from filestatedb where infohash=?;`,
 		func(stmt *sqlite.Stmt) error {
 			ret = append(ret, stmt.GetText("filepath"))
 			return nil
 		}, ih.HexString())
 
-	return
+	return ret, err
 }
 
 func (db *SqliteFSDb) Delete(ih metainfo.Hash) (err error) {

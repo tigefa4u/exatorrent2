@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup mise
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        with:
+          install: true
+          cache: true
+
+      - name: Install project dependencies
+        run: mise run install
+
+      - name: Build, test, and check
+        run: |
+          mise run build
+          mise run test
+          mise run check
+
+      - name: Verify non-CGO build
+        run: CGO_ENABLED=0 mise exec -- go build ./...

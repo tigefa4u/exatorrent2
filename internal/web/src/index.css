@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms' {
+  strategy: class;
+}
+
+body {
+  @apply bg-neutral-900;
+}
+
+.noHL {
+  -webkit-tap-highlight-color: transparent;
+}

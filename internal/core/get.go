@@ -106,6 +106,8 @@ func GetTorrentInfoStat(ih metainfo.Hash) (ret []byte) {
 	trnt, err := Engine.TorDb.GetTorrent(ih)
 	if err == nil {
 		ret, _ = json.Marshal(DataMsg{Type: "torrentinfostat", Data: trnt})
+	} else {
+		ret, _ = json.Marshal(DataMsg{Type: "torrentinfostat", Infohash: ih.HexString(), Data: nil})
 	}
 	return
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Send, userconnlist, userlist, isAdmin } from './core';
-  import slocation from 'slocation';
+  import slocation from '../slocation';
   import { onMount } from 'svelte';
   import Useredit from './Useredit.svelte';
 
@@ -43,6 +43,7 @@
       case -1:
         return 'disabled';
     }
+    return 'user';
   };
 
   let userconnlistaction = () => {

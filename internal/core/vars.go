@@ -6,8 +6,10 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -399,8 +401,8 @@ func (ec *EngConfig) GetOCU() (ret string) {
 func (ec *EngConfig) GetTR() (ret int64) {
 	Configmu.Lock()
 	ret = ec.TrackerRefresh
-	if ret < 0 {
-		ret = 0
+	if ret <= 0 {
+		ret = 1
 	}
 	Configmu.Unlock()
 	return
@@ -421,8 +423,8 @@ func (ec *EngConfig) GetGSR() (ret float64) {
 func (ec *EngConfig) GetSRR() (ret int64) {
 	Configmu.Lock()
 	ret = ec.SRRefresh
-	if ret < 0 {
-		ret = 0
+	if ret <= 0 {
+		ret = 1
 	}
 	Configmu.Unlock()
 	return
@@ -458,7 +460,7 @@ func (ec *EngConfig) GetNOC() (ret bool) {
 
 func (ec *EngConfig) WriteConfig() (err error) {
 	_ = os.Remove(filepath.Join(Dirconfig.ConfigDir, "engconfig.json"))
-	f, err := os.OpenFile(filepath.Join(Dirconfig.ConfigDir, "engconfig.json"), os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0644)
+	f, err := os.OpenFile(filepath.Join(Dirconfig.ConfigDir, "engconfig.json"), os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
 		return
 	}
@@ -475,6 +477,57 @@ func (ec *EngConfig) DRCI() (ret bool) {
 	ret = ec.DontRemoveCacheInfo
 	Configmu.Unlock()
 	return
+}
+
+func (ec *EngConfig) Normalize() {
+	if ec.TrackerRefresh <= 0 {
+		ec.TrackerRefresh = 60
+	}
+	if ec.SRRefresh <= 0 {
+		ec.SRRefresh = 150
+	}
+	if ec.GlobalSeedRatio < 0 {
+		ec.GlobalSeedRatio = 0
+	}
+}
+
+func validateHTTPURL(raw string) error {
+	u, err := url.ParseRequestURI(raw)
+	if err != nil {
+		return err
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("URL must use http or https and include a host")
+	}
+	return nil
+}
+
+func (ec *EngConfig) Validate() error {
+	if ec.TrackerRefresh <= 0 {
+		return fmt.Errorf("trackerrefreshinterval must be greater than 0")
+	}
+	if ec.SRRefresh <= 0 {
+		return fmt.Errorf("seedratiocheckinterval must be greater than 0")
+	}
+	if ec.GlobalSeedRatio < 0 {
+		return fmt.Errorf("globalseedratio must not be negative")
+	}
+	if ec.OnlineCacheURL != "" {
+		if err := validateHTTPURL(strings.ReplaceAll(ec.OnlineCacheURL, "%s", "hash")); err != nil {
+			return fmt.Errorf("invalid onlinecacheurl: %w", err)
+		}
+	}
+	if ec.HookPostURL != "" {
+		if err := validateHTTPURL(ec.HookPostURL); err != nil {
+			return fmt.Errorf("invalid hookposturl: %w", err)
+		}
+	}
+	for _, raw := range ec.TrackerListURLs {
+		if err := validateHTTPURL(raw); err != nil {
+			return fmt.Errorf("invalid trackerlisturl %q: %w", raw, err)
+		}
+	}
+	return nil
 }
 
 type ConReq struct {
@@ -499,8 +552,7 @@ type DataMsg struct {
 }
 
 type ConnectionMsg struct {
-	Type    string `json:"usertype"`
-	Session string `json:"session"`
+	Type string `json:"usertype"`
 }
 
 type DiskUsageStat struct {

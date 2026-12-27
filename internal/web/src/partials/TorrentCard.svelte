@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { fileSize, Send, adminmode } from './core';
-  import slocation from 'slocation';
+  import { fileSize, Send, adminmode, dontstart, progressPercent, WaitForTorrentAction, pushToast } from './core';
+  import slocation from '../slocation';
 
   export let state: string = '';
   export let name: string | undefined = '';
@@ -13,11 +13,13 @@
   export let locked: boolean = false;
 
   let progpercentage = 0;
+  let actionInProgress = false;
 
   let refresh = () => {
     if (isTorrentPage === false) {
       Send({
-        command: 'listtorrents'
+        command: $adminmode === true ? 'listalltorrents' : 'listtorrents',
+        ...($adminmode === true && { aop: 1 })
       });
     } else if (isTorrentPage === true) {
       Send({
@@ -27,7 +29,65 @@
     }
   };
 
-  $: progpercentage = (bytescompleted / length) * 100;
+  let removeTorrent = async () => {
+    if (!confirm('Remove this torrent from the client? Downloaded data is kept.')) {
+      return;
+    }
+    if (actionInProgress) {
+      return;
+    }
+    actionInProgress = true;
+    try {
+      const payload = {
+        command: 'removetorrent',
+        data1: infohash,
+        ...($adminmode === true && { aop: 1 })
+      };
+      const wait = WaitForTorrentAction(infohash, 'Torrent Removed');
+      Send(payload);
+      const resp = await wait;
+      if (resp.state === 'success') {
+        refresh();
+      }
+    } catch (err) {
+      pushToast('error', 'Could not remove torrent: ' + (err instanceof Error ? err.message : 'connection error'));
+    } finally {
+      actionInProgress = false;
+    }
+  };
+
+  let deleteTorrent = async () => {
+    if (!confirm('Delete this torrent and all downloaded data? This cannot be undone.')) {
+      return;
+    }
+    if (actionInProgress) {
+      return;
+    }
+    actionInProgress = true;
+    try {
+      const payload = {
+        command: 'deletetorrent',
+        data1: infohash,
+        ...($adminmode === true && { aop: 1 })
+      };
+      const wait = WaitForTorrentAction(infohash, 'Torrent Deleted');
+      Send(payload);
+      const resp = await wait;
+      if (resp.state === 'success') {
+        if (isTorrentPage === true) {
+          slocation.goto('/');
+        } else {
+          refresh();
+        }
+      }
+    } catch (err) {
+      pushToast('error', 'Could not delete torrent: ' + (err instanceof Error ? err.message : 'connection error'));
+    } finally {
+      actionInProgress = false;
+    }
+  };
+
+  $: progpercentage = progressPercent(bytescompleted, length);
 </script>
 
 <div class="bg-black text-neutral-200 rounded-lg m-3">
@@ -61,7 +121,7 @@
           <div class="bg-blue-700  h-1.5" style="width:{progpercentage ? progpercentage : 0}%" />
         </div>
         <div class="text-neutral-500 dark:text-neutral-400 flex justify-between text-sm font-medium tabular-nums">
-          <div>{fileSize(bytescompleted)} / {fileSize(length)}</div>
+          <div>{fileSize(bytescompleted ?? 0)} / {fileSize(length ?? 0)}</div>
           <div>
             {progpercentage?.toLocaleString('en-US', {
               maximumFractionDigits: 2,
@@ -78,13 +138,8 @@
       <button
         type="button"
         class="grid"
-        on:click={() => {
-          Send({
-            command: 'removetorrent',
-            data1: infohash,
-            ...($adminmode === true && { aop: 1 })
-          });
-        }}>
+        disabled={actionInProgress}
+        on:click={removeTorrent}>
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
@@ -94,19 +149,8 @@
       <button
         type="button"
         class="grid"
-        on:click={() => {
-          Send({
-            command: 'deletetorrent',
-            data1: infohash,
-            ...($adminmode === true && { aop: 1 })
-          });
-          if (isTorrentPage === true) {
-            slocation.goto('/');
-          } else if (isTorrentPage === false) {
-            refresh();
-            Send({ command: 'gettorrents' });
-          }
-        }}>
+        disabled={actionInProgress}
+        on:click={deleteTorrent}>
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
@@ -146,7 +190,8 @@
         on:click={() => {
           Send({
             command: 'addinfohash',
-            data1: infohash
+            data1: infohash,
+            data2: $dontstart === 'true' ? 'true' : 'false'
           });
           refresh();
         }}>

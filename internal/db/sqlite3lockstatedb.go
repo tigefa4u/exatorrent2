@@ -1,11 +1,13 @@
+//go:build cgo
+
 package db
 
 import (
 	"sync"
 
-	"crawshaw.io/sqlite"
-	"crawshaw.io/sqlite/sqlitex"
 	"github.com/anacrolix/torrent/metainfo"
+	"github.com/go-llsqlite/crawshaw"
+	"github.com/go-llsqlite/crawshaw/sqlitex"
 )
 
 type SqliteLSDb struct {
@@ -51,16 +53,18 @@ func (db *SqliteLSDb) Unlock(m metainfo.Hash) (err error) {
 	return
 }
 
-func (db *SqliteLSDb) IsLocked(m string) (b bool) {
+func (db *SqliteLSDb) IsLocked(m string) (bool, error) {
 	db.mu.Lock()
 	defer db.mu.Unlock()
-	if sqlitex.Exec(
+	var b bool
+	err := sqlitex.Exec(
 		db.Db, `select 1 from lockstatedb where infohash=?;`,
 		func(stmt *sqlite.Stmt) error {
 			b = true
 			return nil
-		}, m) != nil {
-		return false
+		}, m)
+	if err != nil {
+		return false, err
 	}
-	return
+	return b, nil
 }

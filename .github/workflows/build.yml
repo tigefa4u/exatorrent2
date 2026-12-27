@@ -6,37 +6,104 @@ on:
       - v*
 
 jobs:
-  build:
-    if: ${{ github.owner }} == "tigefa4u"
+  build-linux-windows:
+    if: github.repository_owner == 'tigefa4u'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     container:
-      image: "ghcr.io/varbhat/void-container:glibc"
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      image: "ghcr.io/void-linux/void-glibc-full@sha256:7e81d4d41eb8c5e98faf52cc600f4ccebb51681562898809d8ced34ec572fd5d"
 
     steps:
-      - name: Prepare container
-        run: |
-          xbps-install -Syu || xbps-install -yu xbps
-          xbps-install -yu
       - name: Install Packages
-        run: xbps-install -Sy git wget bash make go nodejs cross-x86_64-linux-musl cross-i686-linux-musl cross-aarch64-linux-musl cross-x86_64-w64-mingw32 clang github-cli zstd tar
+        run: xbps-install -Sy git wget bash make gcc cross-x86_64-linux-musl cross-i686-linux-musl cross-aarch64-linux-musl cross-x86_64-w64-mingw32 clang github-cli zstd tar ca-certificates curl
       - name: Checkout repository
-        uses: actions/checkout@v2
-      - name: Build exatorrent for Linux (amd64 and arm64) and Win (amd64)
-        run: go mod tidy && make web && make app-linux-amd64 && make app-linux-arm64 && make app-linux-x86 && make app-win-amd64
-      - name: Setup crossmac and Build for MacOS
-        run: |
-          wget "https://github.com/varbhat/crossmac/releases/latest/download/crossmac.tar.zst"
-          tar xvf crossmac.tar.zst
-          export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$(pwd)/crossmac/lib/
-          export PATH=$(pwd)/crossmac/bin/:$PATH
-          make app-darwin-amd64 app-darwin-arm64
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: true
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.1"
+          cache: npm
+          cache-dependency-path: internal/web/package-lock.json
+      - name: Build exatorrent for Linux (amd64, arm64, x86) and Windows (amd64)
+        run: make web && make app-linux-amd64 && make app-linux-arm64 && make app-linux-x86 && make app-win-amd64
+      - name: Upload Linux and Windows binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exatorrent-linux-windows
+          path: |
+            build/exatorrent-linux-*
+            build/exatorrent-win-*
+          if-no-files-found: error
+
+  build-macos:
+    if: github.repository_owner == 'tigefa4u'
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26-intel
+            arch: amd64
+          - os: macos-26
+            arch: arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache: true
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.1"
+          cache: npm
+          cache-dependency-path: internal/web/package-lock.json
+      - name: Build exatorrent for macOS (${{ matrix.arch }})
+        run: make web && make app-darwin-${{ matrix.arch }}
+      - name: Upload macOS binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exatorrent-darwin-${{ matrix.arch }}
+          path: build/exatorrent-darwin-${{ matrix.arch }}
+          if-no-files-found: error
+
+  publish:
+    if: github.repository_owner == 'tigefa4u'
+    needs:
+      - build-linux-windows
+      - build-macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Download build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: exatorrent-*
+          path: build
+          merge-multiple: true
       - name: Generate SHA256 Checksum
-        run: |
-          make checksum
+        run: make checksum
       - name: Publish Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh config set prompt disabled
-          gh release create $(git tag -l | tail -n1) -t $(git tag -l | tail -n1) -p build/*
+          gh release create "${GITHUB_REF_NAME}" -t "${GITHUB_REF_NAME}" --generate-notes build/*

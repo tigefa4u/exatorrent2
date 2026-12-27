@@ -1,2 +1,53 @@
+min_version = "2026.12.18"
+
+[settings]
+lockfile = true
+
 [tools]
-go = "latest"
+go = "1.27.5"
+node = "26.15.1"
+
+[tasks.install]
+description = "Install Go modules and web dependencies"
+run = [
+  "go mod download",
+  "npm --prefix internal/web ci"
+]
+
+[tasks.web]
+description = "Build the embedded web client"
+run = "npm --prefix internal/web run build"
+
+[tasks.web-watch]
+description = "Rebuild the web client when sources change"
+run = "npm --prefix internal/web run watch"
+
+[tasks.app]
+description = "Build the Go application (requires the web client to be built)"
+run = "make app"
+
+[tasks.build]
+description = "Build the web client and the application"
+run = [
+  { task = "web" },
+  { task = "app" }
+]
+
+[tasks.dev]
+description = "Build the web client and run the application locally"
+run = [
+  { task = "web" },
+  "make app-no-buildflags",
+  "exec ./build/exatorrent -allowdefaultadmin"
+]
+
+[tasks.test]
+description = "Run Go tests"
+run = "go test ./..."
+
+[tasks.check]
+description = "Vet Go code and type-check the web client"
+run = [
+  "go vet ./...",
+  "npm --prefix internal/web run check"
+]

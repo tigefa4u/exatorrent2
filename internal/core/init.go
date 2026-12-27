@@ -8,29 +8,21 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/signal"
 	"path/filepath"
-	"syscall"
-	"time"
-
-	"github.com/anacrolix/chansync"
-	utp "github.com/anacrolix/go-libutp"
 
 	"github.com/varbhat/exatorrent/internal/db"
 
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/anacrolix/torrent/storage"
-
-	anaclog "github.com/anacrolix/log"
 )
 
-func checkDir(dir string) {
+func checkDir(dir string, perm os.FileMode) {
 	fi, err := os.Stat(dir)
 
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			er := os.MkdirAll(dir, 0755)
+			er := os.MkdirAll(dir, perm)
 			if er != nil {
 				Err.Fatalln("Error Creating Directory")
 			}
@@ -46,6 +38,9 @@ func checkDir(dir string) {
 			Err.Fatalln("Non-Directory File Present")
 			return
 		}
+		if er := os.Chmod(dir, perm); er != nil {
+			Warn.Println("Unable to set permissions on directory", dir, er)
+		}
 	} else {
 		Err.Fatalln("Error Stat Directory ", dir)
 
@@ -55,11 +50,13 @@ func checkDir(dir string) {
 func Initialize() {
 	var cfilename string
 	var torcc bool
+	var psqlFlag bool
 	var psql bool
 	var engc bool
 	var err error
 	var auser string
 	var pw bool
+	var allowDefaultAdmin bool
 
 	flag.Usage = func() {
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "exatorrent is bittorrent client\n\n")
@@ -75,14 +72,15 @@ func Initialize() {
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "\nSource : https://github.com/varbhat/exatorrent\n")
 	}
 
-	flag.StringVar(&Flagconfig.ListenAddress, "addr", ":5000", `<addr> Listen Address (Default: ":5000")`)
+	flag.StringVar(&Flagconfig.ListenAddress, "addr", "127.0.0.1:5000", `<addr> Listen Address (Default: "127.0.0.1:5000")`)
 	flag.StringVar(&Flagconfig.UnixSocket, "unix", "", `<path> Unix Socket Path`)
 	flag.StringVar(&Flagconfig.TLSKeyPath, "key", "", "<path> Path to TLS Key (Required for HTTPS)")
 	flag.StringVar(&Flagconfig.TLSCertPath, "cert", "", "<path> Path to TLS Certificate (Required for HTTPS)")
 	flag.StringVar(&Dirconfig.DirPath, "dir", "exadir", `<path> exatorrent Directory (Default: "exadir")`)
 	flag.StringVar(&auser, "admin", "adminuser", `<user> Default admin username (Default Username: "adminuser" and Default Password: "adminpassword")`)
 	flag.BoolVar(&pw, "passw", false, `<opt>  Set Default admin password from "EXAPASSWORD" environment variable`)
-	flag.BoolVar(&psql, "psql", false, "<opt>  Generate Sample Postgresql Connection URL")
+	flag.BoolVar(&allowDefaultAdmin, "allowdefaultadmin", false, "<opt>  Explicitly allow creating the default admin user with password \"adminpassword\"")
+	flag.BoolVar(&psqlFlag, "psql", false, "<opt>  Generate Sample Postgresql Connection URL")
 	flag.BoolVar(&engc, "engc", false, "<opt>  Generate Custom Engine Configuration")
 	flag.BoolVar(&torcc, "torc", false, "<opt>  Generate Custom Torrent Client Configuration")
 	flag.Parse()
@@ -108,15 +106,15 @@ func Initialize() {
 	_, _ = fmt.Fprintf(flag.CommandLine.Output(), "\nDirectory => %s\n\n", Dirconfig.DirPath)
 
 	// Create Required SubDirectories if not present
-	checkDir(Dirconfig.DirPath)
+	checkDir(Dirconfig.DirPath, 0755)
 	Dirconfig.ConfigDir = filepath.Join(Dirconfig.DirPath, "config")
-	checkDir(Dirconfig.ConfigDir)
+	checkDir(Dirconfig.ConfigDir, 0700)
 	Dirconfig.CacheDir = filepath.Join(Dirconfig.DirPath, "cache")
-	checkDir(Dirconfig.CacheDir)
+	checkDir(Dirconfig.CacheDir, 0755)
 	Dirconfig.DataDir = filepath.Join(Dirconfig.DirPath, "data")
-	checkDir(Dirconfig.DataDir)
+	checkDir(Dirconfig.DataDir, 0700)
 	Dirconfig.TrntDir = filepath.Join(Dirconfig.DirPath, "torrents")
-	checkDir(Dirconfig.TrntDir)
+	checkDir(Dirconfig.TrntDir, 0755)
 
 	// Load Torrent Client Configuration
 	cfilename = filepath.Join(Dirconfig.ConfigDir, "clientconfig.json")
@@ -138,7 +136,7 @@ func Initialize() {
 		}
 	} else if os.IsNotExist(cfileerr) && torcc {
 		jfile, _ := json.MarshalIndent(Engine.Tconfig, "", "\t")
-		_ = os.WriteFile(cfilename, jfile, 0644)
+		_ = os.WriteFile(cfilename, jfile, 0600)
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "\nSample Torrent Client Configuration has been written at %s\n", cfilename)
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "Please Customize Torrent Client Configuration File %s if required , and restart\n", cfilename)
 		os.Exit(0)
@@ -160,6 +158,7 @@ func Initialize() {
 				if e != nil {
 					Err.Fatalln("Error Decoding ", cfilename)
 				}
+				Engine.Econfig.Normalize()
 				Info.Printf("Engine Configuration %+v is now loaded\n", Engine.Econfig)
 				engc = true
 				_ = cf.Close()
@@ -200,8 +199,8 @@ func Initialize() {
 			_ = os.Unsetenv("DATABASE_URL")
 		}
 	}
-	if os.IsNotExist(cfileerr) && psql {
-		_ = os.WriteFile(cfilename, []byte("postgres://username:password@localhost:5432/database_name"), 0644)
+	if os.IsNotExist(cfileerr) && psqlFlag && !psql {
+		_ = os.WriteFile(cfilename, []byte("postgres://username:password@localhost:5432/database_name"), 0600)
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "\nSample Postgresql Connection URL has been written at %s\n", cfilename)
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "Please Enter your Postgresql Connection URL at File %s , and restart\n", cfilename)
 		os.Exit(0)
@@ -209,16 +208,7 @@ func Initialize() {
 
 	tc := Engine.Tconfig.ToTorrentConfig()
 
-	// Set Different Logger for UTP
-	utp.Logger = anaclog.Logger{} // Info Logger
-	utp.Logger.Handlers = []anaclog.Handler{anaclog.StreamHandler{
-		W: os.Stderr,
-		Fmt: func(msg anaclog.Record) []byte {
-			var pc [1]uintptr
-			msg.Callers(1, pc[:])
-			return []byte(fmt.Sprintf("[UTp ] %s %s\n", time.Now().Format("2006/01/02 03:04:05"), msg.Text()))
-		},
-	}}
+	setupUTPLogger()
 
 	if psql {
 
@@ -252,32 +242,36 @@ func Initialize() {
 
 	_, err = os.Stat(filepath.Join(Dirconfig.DataDir, ".adminadded"))
 	if errors.Is(err, os.ErrNotExist) {
+		var adminPassword string
 		if pw {
-			Info.Println(`Adding Admin user with username "` + auser + `" and custom password`)
-			er := Engine.UDb.Add(auser, os.Getenv("EXAPASSWORD"), 1)
-			if er != nil {
-				Err.Fatalln("Unable to add admin user to adminless exatorrent instance :", er)
+			adminPassword = os.Getenv("EXAPASSWORD")
+			_ = os.Unsetenv("EXAPASSWORD")
+			if len(adminPassword) <= 5 {
+				Err.Fatalln("EXAPASSWORD must be more than 5 characters")
 			}
-			_, er = os.Create(filepath.Join(Dirconfig.DataDir, ".adminadded"))
-			if er != nil {
-				Err.Fatalln(er)
-			}
+			Info.Println(`Adding Admin user with username "` + auser + `" using EXAPASSWORD`)
 		} else {
-			Info.Println(`Adding Admin user with username "` + auser + `" and password "adminpassword"`)
-			er := Engine.UDb.Add(auser, "adminpassword", 1)
-			if er != nil {
-				Err.Fatalln("Unable to add admin user to adminless exatorrent instance :", er)
+			if !allowDefaultAdmin {
+				Err.Fatalln("Refusing to create admin with default password; set EXAPASSWORD and pass -passw, or explicitly pass -allowdefaultadmin")
 			}
-			_, er = os.Create(filepath.Join(Dirconfig.DataDir, ".adminadded"))
-			if er != nil {
-				Err.Fatalln(er)
-			}
+			adminPassword = "adminpassword"
+			Info.Println(`Adding Admin user with username "` + auser + `" using the explicitly allowed default password`)
 		}
+		er := Engine.UDb.Add(auser, adminPassword, 1)
+		if er != nil {
+			Err.Fatalln("Unable to add admin user to adminless exatorrent instance :", er)
+		}
+		marker, er := os.OpenFile(filepath.Join(Dirconfig.DataDir, ".adminadded"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if er != nil {
+			Err.Fatalln(er)
+		}
+		_ = marker.Close()
 	}
 
 	stor := storage.NewFileOpts(storage.NewFileClientOpts{ClientBaseDir: Dirconfig.TrntDir, FilePathMaker: nil, TorrentDirMaker: func(baseDir string, info *metainfo.Info, infoHash metainfo.Hash) string {
 		return filepath.Join(baseDir, infoHash.HexString())
 	}, PieceCompletion: Engine.PcDb})
+	Engine.Storage = stor
 
 	tc.DefaultStorage = stor
 
@@ -288,35 +282,7 @@ func Initialize() {
 		Info.Println("Torrent Client Created")
 	}
 
-	Engine.onCloseMap = make(map[metainfo.Hash]*chansync.Flag)
-
-	go func() {
-		defer func() {
-			if err := recover(); err != nil {
-				Warn.Println(err)
-			}
-		}()
-		var stoperr error
-		stopsignal := make(chan os.Signal, 5)
-		signal.Notify(stopsignal, os.Interrupt, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
-		sig := <-stopsignal
-		fmt.Fprintf(os.Stderr, "\n")
-		Warn.Println("Caught Signal:", sig)
-		Warn.Println("Closing exatorrent")
-		Engine.TorDb.Close()
-		Engine.TrackerDB.Close()
-		Engine.TUDb.Close()
-		stoperr = Engine.PcDb.Close() // Close PcDb at the end
-		if stoperr != nil {
-			Warn.Println("Error Closing PieceCompletion DB ", stoperr)
-		}
-		Engine.Torc.Close()    // Close the Torrent Client
-		stoperr = stor.Close() // Close the storage.ClientImplCloser
-		if stoperr != nil {
-			Warn.Println("Error Closing Default Storage ", stoperr)
-		}
-		os.Exit(1)
-	}()
+	Engine.onCloseMap = make(map[metainfo.Hash]*completionWatch)
 
 	//Recover Torrents from Database
 	torlist, err := Engine.TorDb.GetTorrents()
@@ -329,7 +295,11 @@ func Initialize() {
 			if started {
 				StartTorrent("", infohash, true)
 			}
-			flist := Engine.FsDb.Get(infohash)
+			flist, ferr := Engine.FsDb.Get(infohash)
+			if ferr != nil {
+				Warn.Println("Error reading file state for", infohash, ferr)
+				return
+			}
 			if started {
 				for _, f := range flist {
 					StopFile("", infohash, f)

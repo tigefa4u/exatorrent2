@@ -3,7 +3,7 @@ package db
 import (
 	"context"
 
-	"github.com/jackc/pgx/v4/pgxpool"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type PsqlTDb struct {
@@ -12,7 +12,7 @@ type PsqlTDb struct {
 
 func (db *PsqlTDb) Open(dburl string) {
 	var err error
-	db.Db, err = pgxpool.Connect(context.Background(), dburl)
+	db.Db, err = openPsqlPool(dburl)
 	if err != nil {
 		DbL.Fatalln(err)
 	}
@@ -27,8 +27,9 @@ func (db *PsqlTDb) Close() {
 	db.Db.Close()
 }
 
-func (db *PsqlTDb) Add(url string) {
-	_, _ = db.Db.Exec(context.Background(), `insert into trackerdb (url) values ($1) on conflict (url) do nothing;`, url)
+func (db *PsqlTDb) Add(url string) error {
+	_, err := db.Db.Exec(context.Background(), `insert into trackerdb (url) values ($1) on conflict (url) do nothing;`, url)
+	return err
 }
 
 func (db *PsqlTDb) Delete(url string) {
@@ -36,33 +37,36 @@ func (db *PsqlTDb) Delete(url string) {
 }
 
 func (db *PsqlTDb) DeleteN(count int) {
-	_, _ = db.Db.Exec(context.Background(), `delete from trackerdb where url in (select url from trackerdb limit $1);`, count)
+	_, _ = db.Db.Exec(context.Background(), `delete from trackerdb where url in (select url from trackerdb order by url limit $1);`, count)
 }
 
 func (db *PsqlTDb) DeleteAll() {
 	_, _ = db.Db.Exec(context.Background(), `delete from trackerdb;`)
 }
 
-func (db *PsqlTDb) Count() (ret int64) {
+func (db *PsqlTDb) Count() (ret int64, err error) {
 	row := db.Db.QueryRow(context.Background(), `select count(*) from trackerdb;`)
-	_ = row.Scan(&ret)
-	return
+	err = row.Scan(&ret)
+	return ret, err
 }
 
-func (db *PsqlTDb) Get() (ret []string) {
+func (db *PsqlTDb) Get() (ret []string, err error) {
+	ret = make([]string, 0)
 	rows, err := db.Db.Query(context.Background(), `select url from trackerdb;`)
 	if err != nil {
 		DbL.Println(err)
+		return ret, err
 	}
+	defer rows.Close()
 
 	for rows.Next() {
 		var tr string
 		err := rows.Scan(&tr)
 		if err != nil {
 			DbL.Println(err)
-			return
+			return ret, err
 		}
 		ret = append(ret, tr)
 	}
-	return
+	return ret, rows.Err()
 }

@@ -3,7 +3,8 @@
   "scripts": {
     "build": "node ./esbuild.config.js",
     "watch": "node ./esbuild.config.js -w",
-    "format": "prettier --write --plugin-search-dir=. ."
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "format": "prettier --write ."
   },
   "repository": {
     "type": "git",
@@ -18,21 +19,18 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@tsconfig/svelte": "^3.0.0",
-    "prettier": "^2.5.1",
-    "prettier-plugin-svelte": "^2.6.0",
-    "svelte-check": "^2.4.5",
-    "typescript": "^4.6.2"
-  },
-  "dependencies": {
-    "slocation": "1.5.0",
-    "esbuild": "^0.14.25",
-    "esbuild-svelte": "^0.6.3",
-    "autoprefixer": "^10.4.2",
-    "@tailwindcss/forms": "^0.5.0",
-    "postcss": "^8.4.8",
-    "tailwindcss": "^3.0.23",
-    "svelte-preprocess": "^4.10.4",
-    "svelte": "^3.46.4"
+    "@tailwindcss/forms": "^0.5.11",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@tsconfig/svelte": "^5.0.9",
+    "esbuild": "^0.28.2",
+    "esbuild-svelte": "^0.9.5",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
   }
 }

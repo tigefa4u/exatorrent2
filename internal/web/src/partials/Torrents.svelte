@@ -3,14 +3,26 @@
   import { downloadslist, Send, adminmode, isAdmin, terrormsg } from './core';
   import TorrentCard from './TorrentCard.svelte';
 
-  onMount(() => {
-    if ($adminmode === false) {
-      Send({ command: 'listtorrents' });
-      Send({ command: 'gettorrents' });
-    } else {
+  let streamStarted = false;
+  let activeMode = false;
+
+  function startStream(mode: boolean, stopPrevious: boolean) {
+    if (stopPrevious) {
+      Send({ command: 'stopstream' });
+    }
+    activeMode = mode;
+    if (mode) {
       Send({ command: 'listalltorrents', aop: 1 });
       Send({ command: 'getalltorrents', aop: 1 });
+    } else {
+      Send({ command: 'listtorrents' });
+      Send({ command: 'gettorrents' });
     }
+    streamStarted = true;
+  }
+
+  onMount(() => {
+    startStream($adminmode, false);
   });
 
   onDestroy(() => {
@@ -18,11 +30,9 @@
     Send({ command: 'stopstream' });
   });
 
-  let checam = (b: boolean) => {
-    b ? (Send({ command: 'listalltorrents', aop: 1 }), Send({ command: 'getalltorrents', aop: 1 })) : Send({ command: 'gettorrents' });
-  };
-
-  $: checam($adminmode);
+  $: if (streamStarted && $adminmode !== activeMode) {
+    startStream($adminmode, true);
+  }
 </script>
 
 <div class="mx-auto max-w-3xl ">
