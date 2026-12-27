@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/varbhat/exatorrent/internal/core"
-	"github.com/varbhat/exatorrent/internal/web"
+	"github.com/tigefa4u/exatorrent2/internal/core"
+	"github.com/tigefa4u/exatorrent2/internal/web"
 )
 
 func main() {

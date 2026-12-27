@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/varbhat/exatorrent/internal/db"
+	"github.com/tigefa4u/exatorrent2/internal/db"
 
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"

@@ -1,4 +1,4 @@
-module github.com/varbhat/exatorrent
+module github.com/tigefa4u/exatorrent2
 
 go 1.27.0
 

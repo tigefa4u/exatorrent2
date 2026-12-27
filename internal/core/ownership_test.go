@@ -10,7 +10,7 @@ import (
 
 	"github.com/anacrolix/torrent/metainfo"
 
-	"github.com/varbhat/exatorrent/internal/db"
+	"github.com/tigefa4u/exatorrent2/internal/db"
 )
 
 func TestTorrentOwnerAuthorization(t *testing.T) {

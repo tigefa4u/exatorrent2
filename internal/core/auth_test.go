@@ -16,7 +16,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/varbhat/exatorrent/internal/db"
+	"github.com/tigefa4u/exatorrent2/internal/db"
 )
 
 func setupAuthTestUser(t *testing.T) *db.Sqlite3UserDb {

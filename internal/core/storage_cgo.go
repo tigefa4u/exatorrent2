@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/varbhat/exatorrent/internal/db"
+	"github.com/tigefa4u/exatorrent2/internal/db"
 
 	"github.com/anacrolix/torrent"
 )

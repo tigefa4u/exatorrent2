@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/varbhat/exatorrent/internal/db"
+	"github.com/tigefa4u/exatorrent2/internal/db"
 
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
@@ -69,7 +69,7 @@ func Initialize() {
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), " -%-5v   %v\n", "help", "<opt>  Print this Help")
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "\nVersion: %s", Version)
 		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "\nLicense: GPLv3")
-		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "\nSource : https://github.com/varbhat/exatorrent\n")
+		_, _ = fmt.Fprintf(flag.CommandLine.Output(), "\nSource : https://github.com/tigefa4u/exatorrent2\n")
 	}
 
 	flag.StringVar(&Flagconfig.ListenAddress, "addr", "127.0.0.1:5000", `<addr> Listen Address (Default: "127.0.0.1:5000")`)

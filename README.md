@@ -2,7 +2,7 @@
 <p align="center">self-hostable torrent client</p>
 
 <hr>
-<p align="center"><a href="docs/screenshots.md">Screenshots</a> &bull; <a href="https://github.com/tigefa4u/exatorrent2/releases/latest">Releases</a> &bull; <a href="#features">Features</a> &bull; <a href="#installation"> Installation </a> &bull; <a href="docs/usage.md"> Usage</a> &bull; <a href="docs/docker.md">Docker</a> &bull; <a href="docs/build.md"> Build </a> &bull; <a href="LICENSE">License</a></p>
+<p align="center"><a href="https://github.com/tigefa4u/exatorrent2/releases/latest">Releases</a> &bull; <a href="#features">Features</a> &bull; <a href="#installation"> Installation </a> &bull; <a href="docs/usage.md"> Usage</a> &bull; <a href="docs/docker.md">Docker</a> &bull; <a href="docs/build.md"> Build </a> &bull; <a href="LICENSE">License</a></p>
 <hr>
 
 
@@ -17,11 +17,6 @@
 * It supports Single User Mode and Multi User Mode.
 * Torrented Files are stored in local disk can be downloaded and streamed via HTTP/Browser/Media Players.
 
-<hr>
-<p align="center">
-<img src="https://raw.githubusercontent.com/varbhat/assets/main/exatorrent/main.png" alt="exatorrent web client" width=400 height=550 />
-  <p align="center"><a href="docs/screenshots.md">More Screenshots →</a></p>
-</p>
 <hr>
 
 ## Installation
