@@ -18,6 +18,8 @@ If you want to , then `exatorrent` can stop Torrents on reaching certain seedrat
 
 Files downloaded via Torrenting in `exatorrent` can be retrieved or streamed or shared ( with auth protection of course ) . Directories can be retrieved as Zip / Tarballs .
 
+`exatorrent` can optionally use S3-compatible storage (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi, Ceph RGW, and others). **Mode B** stores verified torrent pieces directly as S3 objects using a Spill-inspired design, selected per torrent from the add dialog. **Mode A** uploads whole files from completed local torrents as an optional archive/offload while keeping local files and seeding. See [S3-compatible storage](./s3-compatible.md) for configuration, guards, catalog backup, and limitations.
+
 
 `exatorrent` is multi-users (with admin users as administrators ) but also works fine in single user context . All users are authenticated to access `exatorrent` .
 

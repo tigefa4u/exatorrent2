@@ -20,6 +20,7 @@ type Torrent1 struct {
 	Length         int64  `json:"length,omitempty"`
 	State          string `json:"state"`
 	Seeding        bool   `json:"seeding,omitempty"`
+	Remote         bool   `json:"remote,omitempty"`
 }
 
 type Torrent2 struct {
@@ -49,6 +50,7 @@ func GetTorrents(lt []metainfo.Hash) (ret []byte) {
 	for _, ih := range lt {
 		var tinit Torrent1
 		tinit.Infohash = ih.HexString()
+		tinit.Remote = Engine.S3.IsRemote(ih)
 		tinits = append(tinits, &tinit)
 		t, ok := Engine.Torc.Torrent(ih)
 		if !ok {
@@ -77,6 +79,7 @@ func GetTorrents(lt []metainfo.Hash) (ret []byte) {
 func GetTorrentInfo(ih metainfo.Hash) (ret []byte) {
 	var tinit Torrent1
 	tinit.Infohash = ih.HexString()
+	tinit.Remote = Engine.S3.IsRemote(ih)
 	t, ok := Engine.Torc.Torrent(ih)
 	if !ok {
 		tinit.State = "removed"
@@ -140,6 +143,9 @@ func GetFsDirInfo(ih metainfo.Hash, fp string) (ret []byte) {
 		Warn.Println("empty infohash")
 		return
 	}
+	if Engine.S3.IsRemote(ih) {
+		return remoteFsDirInfoMsg(ih, fp)
+	}
 	dirpath := filepath.Join(Dirconfig.TrntDir, ihs, fp)
 
 	if !strings.HasPrefix(dirpath, filepath.Join(Dirconfig.TrntDir, ihs)) {
@@ -175,6 +181,9 @@ func GetFsFileInfo(ih metainfo.Hash, fp string) (ret []byte) {
 	if ihs == "" {
 		Warn.Println("empty infohash")
 		return
+	}
+	if Engine.S3.IsRemote(ih) {
+		return remoteFsFileInfoMsg(ih, fp)
 	}
 	dirpath := filepath.Join(Dirconfig.TrntDir, ihs, fp)
 

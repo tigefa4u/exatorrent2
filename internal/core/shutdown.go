@@ -39,5 +39,8 @@ func Shutdown() {
 		if Engine.TUDb != nil {
 			Engine.TUDb.Close()
 		}
+		if Engine.S3.DB != nil {
+			Engine.S3.DB.Close()
+		}
 	})
 }

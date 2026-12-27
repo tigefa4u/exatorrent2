@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import {
-  Alert,
-  Box,
-  CircularProgress,
-  FormControlLabel,
-  Paper,
-  Stack,
-  Switch,
-  Typography
-} from '@mui/material';
+import { Alert, Box, CircularProgress, FormControlLabel, Paper, Stack, Switch, Typography } from '@mui/material';
 import Page from '../components/Page';
 import TorrentCard from '../components/TorrentCard';
 import { translateServerMessage, useTranslation } from '../i18n';
@@ -64,18 +55,11 @@ export default function Torrents() {
 
   return (
     <Box sx={{ maxWidth: 900, mx: 'auto', width: '100%' }}>
-      <Page
-        title={t('Torrents')}
-        description={t('Manage your torrents and their download progress.')}
-      >
+      <Page title={t('Torrents')} description={t('Manage your torrents and their download progress.')}>
         <Box>
           {admin ? (
             <Paper variant="outlined" sx={{ mb: 2 }}>
-              <Stack
-                direction="row"
-                spacing={2}
-                sx={{ px: 2, py: 1, alignItems: 'center', justifyContent: 'space-between' }}
-              >
+              <Stack direction="row" spacing={2} sx={{ px: 2, py: 1, alignItems: 'center', justifyContent: 'space-between' }}>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography variant="subtitle2" component="p">
                     {t('Admin mode')}
@@ -84,17 +68,7 @@ export default function Torrents() {
                     {t('Show torrents owned by every user.')}
                   </Typography>
                 </Box>
-                <FormControlLabel
-                  sx={{ m: 0 }}
-                  control={
-                    <Switch
-                      checked={adminMode}
-                      onChange={(event) => adminmode.set(event.target.checked)}
-                      slotProps={{ input: { 'aria-label': t('Admin mode') } }}
-                    />
-                  }
-                  label={<Typography variant="body2">{t('Enabled')}</Typography>}
-                />
+                <FormControlLabel sx={{ m: 0 }} control={<Switch checked={adminMode} onChange={(event) => adminmode.set(event.target.checked)} slotProps={{ input: { 'aria-label': t('Admin mode') } }} />} label={<Typography variant="body2">{t('Enabled')}</Typography>} />
               </Stack>
             </Paper>
           ) : null}
@@ -105,24 +79,11 @@ export default function Torrents() {
               <Typography color="text.secondary">{t('Loading torrents…')}</Typography>
             </Stack>
           ) : errorState.has ? (
-            <Alert severity={errorState.msg === 'No Torrents' ? 'info' : 'error'}>
-              {translateServerMessage(errorState.msg) || t('No Torrents')}
-            </Alert>
+            <Alert severity={errorState.msg === 'No Torrents' ? 'info' : 'error'}>{translateServerMessage(errorState.msg) || t('No Torrents')}</Alert>
           ) : torrents.length === 0 ? (
             <Alert severity="info">{t('No torrents')}</Alert>
           ) : (
-            torrents.map((dl) => (
-              <TorrentCard
-                key={dl.infohash}
-                state={dl.state}
-                name={dl.name}
-                infohash={dl.infohash}
-                bytescompleted={dl.bytescompleted}
-                bytesmissing={dl.bytesmissing}
-                length={dl.length}
-                seeding={dl.seeding}
-              />
-            ))
+            torrents.map((dl) => <TorrentCard key={dl.infohash} state={dl.state} name={dl.name} infohash={dl.infohash} bytescompleted={dl.bytescompleted} bytesmissing={dl.bytesmissing} length={dl.length} seeding={dl.seeding} remote={dl.remote} />)
           )}
         </Box>
       </Page>

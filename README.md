@@ -16,6 +16,7 @@
 * Thanks to documented [WebSocket](https://datatracker.ietf.org/doc/html/rfc6455) [API](docs/API.md) of exatorrent , custom client can be created.
 * It supports Single User Mode and Multi User Mode.
 * Torrented Files are stored in local disk can be downloaded and streamed via HTTP/Browser/Media Players.
+* Optional S3-compatible storage: Spill-inspired remote piece storage or whole-file archive/offload (AWS S3, MinIO, R2, B2, Wasabi, Ceph RGW). See [S3-compatible storage](docs/s3-compatible.md).
 
 <hr>
 
@@ -83,6 +84,7 @@ and mise override/lockfile workflow.
 * Auto Add Trackers to Torrent from TrackerList URL
 * Auto Fetch Torrent Metainfo from Online/Local Metainfo Cache
 * Download Directory as Zip or as Tarball
+* Optional [S3-compatible storage](docs/s3-compatible.md): remote piece storage (per torrent) and archive/offload
 * Stream directly on Browser or [VLC](https://www.videolan.org/vlc/) or [mpv](https://mpv.io/) or other Media Players
 * [Documented API](docs/API.md)
 * Uses Sqlite3 (embedded database with no setup and no configuration) by Default for [Database](docs/database.md) but PostgreSQL can be used instead too

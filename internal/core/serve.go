@@ -117,6 +117,11 @@ func TorrentServe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if Engine.S3.IsRemote(ih) {
+		serveRemoteTorrent(w, r, ih, rel)
+		return
+	}
+
 	root := filepath.Join(Dirconfig.TrntDir, ihHex)
 	file, err := joinWithinRoot(root, rel)
 	if err != nil {

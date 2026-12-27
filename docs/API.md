@@ -97,3 +97,7 @@ Some Requests namely `getalltorrents` , `gettorrents` , `gettorrentinfo`  are st
 
 ## Reference
 Please Read [wshandler](https://github.com/tigefa4u/exatorrent2/blob/main/internal/core/socket.go#L108) to get more details about API
+
+## S3 commands
+
+S3 storage adds admin commands `gets3config`, `sets3config`, and `tests3` (send `aop: 1`), plus `gets3status`, `extracts3`, `archives3`, and `gets3archive`. Add commands accept `data3: "true"` to select remote piece storage for a new torrent. `sets3config` and `tests3` take a base64-encoded S3 JSON config in `data1`. See [S3-compatible storage](./s3-compatible.md#apiwebsocket-summary) for request/response details, security, and limitations.

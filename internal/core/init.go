@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/tigefa4u/exatorrent2/internal/db"
+	"github.com/tigefa4u/exatorrent2/internal/s3"
 
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
@@ -235,9 +236,17 @@ func Initialize() {
 		if err != nil {
 			Err.Fatalln("Unable to Connect to Postgresql for PieceCompletion")
 		}
+		Engine.S3.DB, err = db.NewPsqlS3Db(Engine.PsqlCon)
+		if err != nil {
+			Err.Fatalln("Unable to Connect to Postgresql for S3 Catalog")
+		}
 
 	} else {
 		sqliteSetup(tc)
+	}
+
+	if err := initS3Runtime(); err != nil {
+		Err.Fatalln("Unable to initialize S3 storage", err)
 	}
 
 	_, err = os.Stat(filepath.Join(Dirconfig.DataDir, ".adminadded"))
@@ -271,9 +280,14 @@ func Initialize() {
 	stor := storage.NewFileOpts(storage.NewFileClientOpts{ClientBaseDir: Dirconfig.TrntDir, FilePathMaker: nil, TorrentDirMaker: func(baseDir string, info *metainfo.Info, infoHash metainfo.Hash) string {
 		return filepath.Join(baseDir, infoHash.HexString())
 	}, PieceCompletion: Engine.PcDb})
-	Engine.Storage = stor
+	router := &s3.Router{
+		Local:    stor,
+		Remote:   Engine.S3.Storage,
+		IsRemote: Engine.S3.IsRemote,
+	}
+	Engine.Storage = router
 
-	tc.DefaultStorage = stor
+	tc.DefaultStorage = router
 
 	Engine.Torc, err = torrent.NewClient(tc)
 	if err != nil {
@@ -291,7 +305,7 @@ func Initialize() {
 	}
 	for _, eachtrnt := range torlist {
 		go func(started bool, infohash metainfo.Hash) {
-			AddfromSpec("", &torrent.TorrentSpec{InfoHash: infohash}, true, true)
+			AddfromSpec("", &torrent.TorrentSpec{InfoHash: infohash}, true, true, Engine.S3.IsRemote(infohash))
 			if started {
 				StartTorrent("", infohash, true)
 			}

@@ -7,6 +7,7 @@ import { Button, Card, CardContent, Chip, CircularProgress, Divider, FormControl
 import ConfirmDialog from '../components/ConfirmDialog';
 import EngineSettingsForm from '../components/EngineSettingsForm';
 import Page from '../components/Page';
+import S3SettingsForm from '../components/S3SettingsForm';
 import Section from '../components/Section';
 import { formatNumber, translateServerMessage, useTranslation } from '../i18n';
 import { adminmode, diskstats, dontstart, fileSize, isAdmin, nooftrackersintrackerdb, pushToast, RequestAndWait, safeNumber, Send, setDontStartPreference, SignOut } from '../partials/core';
@@ -42,6 +43,7 @@ export default function Settings() {
   const [diskOpen, setDiskOpen] = useState(false);
   const [miscOpen, setMiscOpen] = useState(false);
   const [engOpen, setEngOpen] = useState(false);
+  const [s3Open, setS3Open] = useState(false);
 
   const [trdelno, setTrdelno] = useState('');
   const [srno, setSrno] = useState('');
@@ -306,6 +308,28 @@ export default function Settings() {
           }
           refreshLabel={t('Refresh engine settings')}>
           <EngineSettingsForm />
+        </Section>
+      ) : null}
+
+      {admin ? (
+        <Section
+          title={t('S3 Settings')}
+          expanded={s3Open}
+          onExpandedChange={(expanded) => {
+            setS3Open(expanded);
+            if (expanded) {
+              Send({ command: 'gets3config', aop: 1 });
+            }
+          }}
+          onRefresh={
+            s3Open
+              ? () => {
+                  Send({ command: 'gets3config', aop: 1 });
+                }
+              : undefined
+          }
+          refreshLabel={t('Refresh S3 settings')}>
+          <S3SettingsForm />
         </Section>
       ) : null}
 

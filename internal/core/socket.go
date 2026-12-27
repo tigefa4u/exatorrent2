@@ -415,6 +415,53 @@ func wshandler(uc *UserConn, req *ConReq) {
 			Info.Println("Torrent Configuration has been Updated by ", uc.Username)
 			_ = uc.SendMsg("resp", "success", "New Torrent Config File has been set successfully")
 			return
+		case "gets3config":
+			view, err := GetS3ConfigView()
+			if err != nil {
+				_ = uc.SendMsg("resp", "error", "unable to load S3 config: "+err.Error())
+				return
+			}
+			ret, _ := json.Marshal(DataMsg{Type: "s3config", Data: view})
+			_ = uc.Send(ret)
+			return
+		case "sets3config":
+			if req.Data1 == "" {
+				_ = uc.SendMsg("resp", "error", "empty S3 config")
+				return
+			}
+			raw, err := base64.StdEncoding.DecodeString(req.Data1)
+			if err != nil {
+				_ = uc.SendMsg("resp", "error", "error decoding S3 config")
+				return
+			}
+			view, err := SaveS3Config(raw)
+			if err != nil {
+				_ = uc.SendMsg("resp", "error", err.Error())
+				return
+			}
+			msg := "S3 configuration saved"
+			if view.RestartRequired {
+				msg += "; restart exatorrent to apply runtime changes"
+			}
+			Info.Println("S3 configuration updated by", uc.Username)
+			_ = uc.SendMsg("resp", "success", msg)
+			return
+		case "tests3":
+			var raw []byte
+			if req.Data1 != "" {
+				var err error
+				raw, err = base64.StdEncoding.DecodeString(req.Data1)
+				if err != nil {
+					_ = uc.SendMsg("resp", "error", "error decoding S3 config")
+					return
+				}
+			}
+			if err := testS3ConfigWithTimeout(raw); err != nil {
+				_ = uc.SendMsg("resp", "error", "S3 connection test failed: "+err.Error())
+				return
+			}
+			_ = uc.SendMsg("resp", "success", "S3 connection test passed")
+			return
 		case "listusersfortorrent":
 			ih, err := MetafromHex(req.Data1)
 			if err != nil {
@@ -534,6 +581,10 @@ func wshandler(uc *UserConn, req *ConReq) {
 	}
 
 	switch req.Command {
+	case "gets3status":
+		ret, _ := json.Marshal(DataMsg{Type: "s3status", Data: S3StatusView()})
+		_ = uc.Send(ret)
+		return
 	case "addmagnet":
 		tspec, terr := torrent.TorrentSpecFromMagnetUri(req.Data1)
 		if terr != nil {
@@ -541,9 +592,9 @@ func wshandler(uc *UserConn, req *ConReq) {
 			return
 		}
 		if req.Data2 == "true" {
-			go AddfromSpec(uc.Username, tspec, true, false)
+			go AddfromSpec(uc.Username, tspec, true, false, isRemoteAdd(req.Data3))
 		} else {
-			go AddfromSpec(uc.Username, tspec, false, false)
+			go AddfromSpec(uc.Username, tspec, false, false, isRemoteAdd(req.Data3))
 		}
 		_ = uc.SendMsgU("resp", "success", tspec.InfoHash.HexString(), "torrent spec added")
 		return
@@ -554,9 +605,9 @@ func wshandler(uc *UserConn, req *ConReq) {
 			return
 		}
 		if req.Data2 == "true" {
-			go AddfromSpec(uc.Username, tspec, true, false)
+			go AddfromSpec(uc.Username, tspec, true, false, isRemoteAdd(req.Data3))
 		} else {
-			go AddfromSpec(uc.Username, tspec, false, false)
+			go AddfromSpec(uc.Username, tspec, false, false, isRemoteAdd(req.Data3))
 		}
 		_ = uc.SendMsgU("resp", "success", tspec.InfoHash.HexString(), "torrent spec added")
 		return
@@ -568,9 +619,9 @@ func wshandler(uc *UserConn, req *ConReq) {
 		}
 		tspec := &torrent.TorrentSpec{InfoHash: ih}
 		if req.Data2 == "true" {
-			go AddfromSpec(uc.Username, tspec, true, false)
+			go AddfromSpec(uc.Username, tspec, true, false, isRemoteAdd(req.Data3))
 		} else {
-			go AddfromSpec(uc.Username, tspec, false, false)
+			go AddfromSpec(uc.Username, tspec, false, false, isRemoteAdd(req.Data3))
 		}
 		_ = uc.SendMsgU("resp", "success", ih.HexString(), "torrent spec added")
 		return
@@ -670,6 +721,45 @@ func wshandler(uc *UserConn, req *ConReq) {
 			return
 		}
 		go RemoveTorrent(uc.Username, ih)
+		return
+	case "extracts3":
+		ih, err := MetafromHex(req.Data1)
+		if err != nil {
+			_ = uc.SendMsg("resp", "error", "extracts3: infohash couldn't be parsed "+req.Data1)
+			return
+		}
+		if uc.IsAdmin && req.Aop == 1 {
+			go ExtractRemoteTorrent("", ih, uc.Username)
+			return
+		}
+		go ExtractRemoteTorrent(uc.Username, ih)
+		return
+	case "archives3":
+		ih, err := MetafromHex(req.Data1)
+		if err != nil {
+			_ = uc.SendMsg("resp", "error", "archives3: infohash couldn't be parsed "+req.Data1)
+			return
+		}
+		force := req.Data2 == "force" || req.Data2 == "true"
+		if uc.IsAdmin && req.Aop == 1 {
+			go ArchiveTorrent("", ih, force, uc.Username)
+			return
+		}
+		go ArchiveTorrent(uc.Username, ih, force)
+		return
+	case "gets3archive":
+		ih, err := MetafromHex(req.Data1)
+		if err != nil {
+			_ = uc.SendMsg("resp", "error", "gets3archive: infohash couldn't be parsed "+req.Data1)
+			return
+		}
+		if !uc.IsAdmin && !Engine.TUDb.HasUser(uc.Username, ih.HexString()) {
+			_ = uc.SendMsg("resp", "error", "torrent doesn't exist")
+			return
+		}
+		if err := uc.Send(GetS3ArchiveStatus(ih)); err != nil {
+			return
+		}
 		return
 	case "abandontorrent":
 		ih, err := MetafromHex(req.Data1)

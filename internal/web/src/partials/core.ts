@@ -10,6 +10,7 @@ export interface DlObject {
   length?: number;
   state: string;
   seeding?: boolean;
+  remote?: boolean;
 }
 
 export interface RespObject {
@@ -105,6 +106,44 @@ export interface TorcSettings {
   notifyoncomplete: boolean;
 }
 
+export type S3GuardMode = 'StableEtag' | 'Version';
+
+export interface S3ConfigView {
+  enabled: boolean;
+  endpoint: string;
+  region: string;
+  bucket: string;
+  prefix: string;
+  path_style: boolean;
+  access_key_id?: string;
+  secret_access_key?: string;
+  secret_access_key_set: boolean;
+  guard: S3GuardMode;
+  assembly_bytes: number;
+  read_cache_bytes: number;
+  read_window: number;
+  get_workers: number;
+  put_workers: number;
+  archive_auto: boolean;
+  ready: boolean;
+  remote_torrents: number;
+  restart_required: boolean;
+}
+
+export interface S3Status {
+  ready: boolean;
+  remote_torrents: number;
+}
+
+export type S3ArchiveState = 'uploaded' | 'uploading' | 'failed' | 'queued';
+
+export interface S3ArchiveStatus {
+  infohash: string;
+  state: S3ArchiveState | string;
+  message?: string;
+  updated_at: string;
+}
+
 export interface DiskStats {
   total: number;
   free: number;
@@ -164,6 +203,9 @@ export const torrentsforuser: Writable<string[]> = writable([] as string[]);
 export const userconnlist: Writable<UserConn[]> = writable([] as UserConn[]);
 export const userlist: Writable<Userrepr[]> = writable([] as Userrepr[]);
 export const engconfig: Writable<TorcSettings> = writable({} as TorcSettings);
+export const s3config: Writable<S3ConfigView> = writable({} as S3ConfigView);
+export const s3status: Writable<S3Status> = writable({ ready: false, remote_torrents: 0 });
+export const s3archive: Writable<Record<string, S3ArchiveStatus>> = writable({});
 
 export const torctime: Writable<{ addedat: string; startedat: string }> = writable({ addedat: '', startedat: '' });
 
@@ -288,6 +330,11 @@ function addNotification(entry: RespObject) {
   });
 }
 
+function isS3FormResponse(message: string): boolean {
+  // S3SettingsForm shows its own translated toast for these responses.
+  return message.startsWith('S3 configuration saved') || message.startsWith('S3 connection test') || message.startsWith('s3:') || message === 'empty S3 config' || message === 'error decoding S3 config' || message.startsWith('unable to load S3 config');
+}
+
 function queueSend(value: any) {
   if (pendingSends.length >= MAX_PENDING_SENDS) {
     console.warn('Pending send queue is full; dropping message', value);
@@ -330,6 +377,8 @@ function clearAuthState(clearPreferences: boolean) {
   downloadslist.set({ has: false, data: [] });
   torrentinfo.set({} as DlObject);
   istrntlocked.set(false);
+  s3status.set({ ready: false, remote_torrents: 0 });
+  s3archive.set({});
 }
 
 let handleAuthFailure = () => {
@@ -430,6 +479,11 @@ let wonopenfn = () => {
   isDisConnected.set(false);
   localStorage.getItem('exausertype') === 'admin' ? isAdmin.set(true) : isAdmin.set(false);
   flushPendingSends();
+  queueMicrotask(() => {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      Send({ command: 'gets3status' });
+    }
+  });
   const curobj = get(slocation);
   if (curobj?.pathname === '/signin') {
     let target = '/';
@@ -563,7 +617,7 @@ export let SocketHandler = (event: MessageEvent) => {
   switch (msg.type) {
     case 'resp': {
       const resp = msg as RespObject;
-      if (resp.state === 'error' || resp.state === 'success') {
+      if ((resp.state === 'error' || resp.state === 'success') && !isS3FormResponse(resp.message || '')) {
         pushToast(resp.state, resp.message || resp.state);
       }
       addNotification(resp);
@@ -596,7 +650,8 @@ export let SocketHandler = (event: MessageEvent) => {
           bytesmissing: msg.data?.bytesmissing,
           length: msg.data?.length,
           state: msg.data?.state,
-          seeding: msg.data?.seeding
+          seeding: msg.data?.seeding,
+          remote: msg.data?.remote
         } as DlObject);
       } else {
         terrormsg.set({ has: true, msg: 'No Torrent Info' });
@@ -716,6 +771,37 @@ export let SocketHandler = (event: MessageEvent) => {
         engconfig.set({} as TorcSettings);
       }
       break;
+    case 's3config':
+      if (!(msg.data == null)) {
+        s3config.set(msg.data as S3ConfigView);
+      } else {
+        s3config.set({} as S3ConfigView);
+      }
+      break;
+    case 's3status':
+      if (!(msg.data == null)) {
+        s3status.set(msg.data as S3Status);
+      } else {
+        s3status.set({ ready: false, remote_torrents: 0 });
+      }
+      break;
+    case 's3archive': {
+      const infohash = typeof msg.infohash === 'string' ? msg.infohash : '';
+      if (!infohash) {
+        break;
+      }
+      s3archive.update((list) => {
+        const next = { ...list };
+        if (msg.data == null) {
+          delete next[infohash];
+        } else {
+          const status = msg.data as S3ArchiveStatus;
+          next[infohash] = { ...status, infohash: status.infohash || infohash };
+        }
+        return next;
+      });
+      break;
+    }
     case 'machinfo':
       console.log(msg);
       if (!(msg.data == null)) {

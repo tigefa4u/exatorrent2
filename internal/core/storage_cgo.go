@@ -52,6 +52,13 @@ func sqliteSetup(tc *torrent.ClientConfig) {
 	}
 	chmodPrivate(filepath.Join(Dirconfig.DataDir, "pcomp.db"))
 
+	s3path := filepath.Join(Dirconfig.DataDir, "s3.db")
+	Engine.S3.DB, err = db.NewSqliteS3Db(s3path)
+	if err != nil {
+		Err.Fatalln("Unable to create sqlite3 database for S3 catalog", err)
+	}
+	chmodPrivate(s3path)
+
 }
 
 func chmodPrivate(path string) {

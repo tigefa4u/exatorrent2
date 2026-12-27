@@ -13,6 +13,7 @@ Note that once you start using one Database , you must stick to it . You cannot 
 4. Piece Completion State of Torrent
 5. State of Files of Torrent
 6. Lock State of Torrent
+7. S3 remote-torrent mode, verified piece catalog with guards, and archive status/files (when the S3 feature is used)
 
 
 ## Postgresql

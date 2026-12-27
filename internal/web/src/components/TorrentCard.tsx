@@ -7,31 +7,11 @@ import LockRoundedIcon from '@mui/icons-material/LockRounded';
 import PauseCircleOutlineRoundedIcon from '@mui/icons-material/PauseCircleOutlineRounded';
 import PlayCircleOutlineRoundedIcon from '@mui/icons-material/PlayCircleOutlineRounded';
 import RemoveCircleOutlineRoundedIcon from '@mui/icons-material/RemoveCircleOutlineRounded';
-import {
-  Button,
-  ButtonBase,
-  Card,
-  CardActions,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Divider,
-  LinearProgress,
-  Stack,
-  Typography
-} from '@mui/material';
+import { Button, ButtonBase, Card, CardActions, CardContent, Chip, CircularProgress, Divider, LinearProgress, Stack, Typography } from '@mui/material';
 import ConfirmDialog from './ConfirmDialog';
 import { formatNumber, useTranslation } from '../i18n';
 import type { Translate } from '../i18n';
-import {
-  adminmode,
-  dontstart,
-  fileSize,
-  progressPercent,
-  pushToast,
-  Send,
-  WaitForTorrentAction
-} from '../partials/core';
+import { adminmode, dontstart, fileSize, progressPercent, pushToast, Send, WaitForTorrentAction } from '../partials/core';
 import slocation from '../slocation';
 import { useStore } from '../useStore';
 
@@ -43,6 +23,7 @@ export interface TorrentCardProps {
   bytesmissing?: number;
   length?: number;
   seeding?: boolean;
+  remote?: boolean;
   isTorrentPage?: boolean;
   locked?: boolean;
 }
@@ -71,17 +52,7 @@ function stateColor(state: string): 'success' | 'default' | 'warning' | 'error' 
   return 'info';
 }
 
-export default function TorrentCard({
-  state = '',
-  name,
-  infohash = '',
-  bytescompleted,
-  bytesmissing,
-  length,
-  seeding,
-  isTorrentPage = false,
-  locked = false
-}: TorrentCardProps) {
+export default function TorrentCard({ state = '', name, infohash = '', bytescompleted, bytesmissing, length, seeding, remote = false, isTorrentPage = false, locked = false }: TorrentCardProps) {
   const { t } = useTranslation();
   const adminMode = useStore(adminmode);
   const dontStart = useStore(dontstart);
@@ -233,30 +204,15 @@ export default function TorrentCard({
                 justifyContent: 'space-between',
                 flexWrap: 'wrap',
                 rowGap: 0.5
-              }}
-            >
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                noWrap
-                title={infohash}
-                sx={{ fontFamily: 'monospace', flexGrow: 1, minWidth: 0 }}
-              >
+              }}>
+              <Typography variant="caption" color="text.secondary" noWrap title={infohash} sx={{ fontFamily: 'monospace', flexGrow: 1, minWidth: 0 }}>
                 {infohash}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  label={stateLabel(state, seeding, t)}
-                  color={stateColor(state)}
-                />
+                {remote ? <Chip size="small" variant="outlined" color="info" label={t('S3 remote')} /> : null}
+                <Chip size="small" variant="outlined" label={stateLabel(state, seeding, t)} color={stateColor(state)} />
                 {onTorrentPage ? (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ whiteSpace: 'nowrap' }}
-                  >
+                  <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
                     {seeding === true ? `${t('(Seeding)')} ` : ''}
                     {t('{{size}} remaining', { size: fileSize(bytesmissing ?? 0) })}
                   </Typography>
@@ -266,11 +222,7 @@ export default function TorrentCard({
 
             {state !== 'removed' && name ? (
               isTorrentPage ? (
-                <Typography
-                  variant="h6"
-                  component="h2"
-                  sx={{ fontWeight: 600, lineHeight: 1.3, wordBreak: 'break-all' }}
-                >
+                <Typography variant="h6" component="h2" sx={{ fontWeight: 600, lineHeight: 1.3, wordBreak: 'break-all' }}>
                   {name}
                 </Typography>
               ) : (
@@ -285,13 +237,8 @@ export default function TorrentCard({
                     textAlign: 'left',
                     justifyContent: 'flex-start',
                     '&:hover': { bgcolor: 'action.hover' }
-                  }}
-                >
-                  <Typography
-                    variant="h6"
-                    component="span"
-                    sx={{ fontWeight: 600, lineHeight: 1.3, wordBreak: 'break-all' }}
-                  >
+                  }}>
+                  <Typography variant="h6" component="span" sx={{ fontWeight: 600, lineHeight: 1.3, wordBreak: 'break-all' }}>
                     {name}
                   </Typography>
                 </ButtonBase>
@@ -300,12 +247,7 @@ export default function TorrentCard({
 
             {onTorrentPage ? (
               <Stack spacing={0.75}>
-                <LinearProgress
-                  variant="determinate"
-                  value={progress}
-                  aria-label={t('Torrent progress')}
-                  sx={{ height: 6, borderRadius: 999 }}
-                />
+                <LinearProgress variant="determinate" value={progress} aria-label={t('Torrent progress')} sx={{ height: 6, borderRadius: 999 }} />
                 <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between' }}>
                   <Typography variant="caption" color="text.secondary">
                     {fileSize(bytescompleted ?? 0)} / {fileSize(length ?? 0)}
@@ -319,87 +261,41 @@ export default function TorrentCard({
           </Stack>
         </CardContent>
         <Divider />
-        <CardActions
-          disableSpacing
-          sx={{ px: 1, py: 1, justifyContent: 'space-around', flexWrap: 'wrap', gap: 1 }}
-        >
+        <CardActions disableSpacing sx={{ px: 1, py: 1, justifyContent: 'space-around', flexWrap: 'wrap', gap: 1 }}>
           {canRemove ? (
-            <Button
-              size="small"
-              color="inherit"
-              startIcon={<RemoveCircleOutlineRoundedIcon />}
-              disabled={busy}
-              onClick={() => setConfirmAction('remove')}
-            >
+            <Button size="small" color="inherit" startIcon={<RemoveCircleOutlineRoundedIcon />} disabled={busy} onClick={() => setConfirmAction('remove')}>
               {t('Remove')}
             </Button>
           ) : state === 'removed' ? (
-            <Button
-              size="small"
-              color="error"
-              startIcon={<DeleteOutlineRoundedIcon />}
-              disabled={busy}
-              onClick={() => setConfirmAction('delete')}
-            >
+            <Button size="small" color="error" startIcon={<DeleteOutlineRoundedIcon />} disabled={busy} onClick={() => setConfirmAction('delete')}>
               {t('Delete')}
             </Button>
           ) : null}
 
           {state === 'loading' ? (
-            <Button
-              size="small"
-              color="inherit"
-              disabled
-              startIcon={<CircularProgress size={16} aria-label={t('Loading')} />}
-            >
+            <Button size="small" color="inherit" disabled startIcon={<CircularProgress size={16} aria-label={t('Loading')} />}>
               {t('Loading')}
             </Button>
           ) : state === 'active' ? (
-            <Button
-              size="small"
-              color="inherit"
-              startIcon={<PauseCircleOutlineRoundedIcon />}
-              onClick={stopTorrent}
-            >
+            <Button size="small" color="inherit" startIcon={<PauseCircleOutlineRoundedIcon />} onClick={stopTorrent}>
               {t('Stop')}
             </Button>
           ) : state === 'removed' ? (
-            <Button
-              size="small"
-              color="inherit"
-              startIcon={<AddCircleOutlineRoundedIcon />}
-              onClick={addTorrent}
-            >
+            <Button size="small" color="inherit" startIcon={<AddCircleOutlineRoundedIcon />} onClick={addTorrent}>
               {t('Add')}
             </Button>
           ) : state === 'inactive' ? (
-            <Button
-              size="small"
-              color="inherit"
-              startIcon={<PlayCircleOutlineRoundedIcon />}
-              onClick={startTorrent}
-            >
+            <Button size="small" color="inherit" startIcon={<PlayCircleOutlineRoundedIcon />} onClick={startTorrent}>
               {t('Start')}
             </Button>
           ) : null}
 
           {isTorrentPage ? (
-            <Button
-              size="small"
-              color="inherit"
-              startIcon={locked ? <LockRoundedIcon /> : <LockOpenRoundedIcon />}
-              onClick={toggleLock}
-              aria-pressed={locked}
-            >
+            <Button size="small" color="inherit" startIcon={locked ? <LockRoundedIcon /> : <LockOpenRoundedIcon />} onClick={toggleLock} aria-pressed={locked}>
               {locked ? t('Locked') : t('Unlocked')}
             </Button>
           ) : (
-            <Button
-              size="small"
-              color="inherit"
-              startIcon={<ArrowForwardRoundedIcon />}
-              onClick={() => slocation.goto(`/torrent/${encodeURIComponent(infohash)}`)}
-            >
+            <Button size="small" color="inherit" startIcon={<ArrowForwardRoundedIcon />} onClick={() => slocation.goto(`/torrent/${encodeURIComponent(infohash)}`)}>
               {t('View')}
             </Button>
           )}

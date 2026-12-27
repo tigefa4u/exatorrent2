@@ -21,6 +21,7 @@ type Eng struct {
 
 	Torc    *torrent.Client
 	Storage io.Closer
+	S3      S3Runtime
 
 	onCloseMu  sync.Mutex
 	onCloseMap map[metainfo.Hash]*completionWatch
@@ -52,8 +53,9 @@ func notifyTarget(user string, notify []string) string {
 	return user
 }
 
-// AddfromSpec Adds Torrent by Torrent Spec
-func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb bool) {
+// AddfromSpec Adds Torrent by Torrent Spec. When remote is true the torrent's
+// pieces are stored in S3 through the per-torrent storage router.
+func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb bool, remote bool) {
 	if spec == nil {
 		return
 	}
@@ -66,11 +68,41 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 	var trnt *torrent.Torrent
 	var new bool
 	var err error
+	var markedRemote bool
+	modeHash := specInfohash(spec)
 
 	// Add Torrent to Bittorrent Client
 	if Engine.Torc != nil {
+		if Engine.S3.IsRemote(modeHash) {
+			remote = true
+		}
+		if remote {
+			if modeHash == (metainfo.Hash{}) {
+				MainHub.SendMsgU(User, "nfn", modeHash.HexString(), "error", "Remote S3 mode requires a known infohash")
+				return
+			}
+			if !Engine.S3.Ready() {
+				MainHub.SendMsgU(User, "nfn", modeHash.HexString(), "error", "S3 remote storage is not configured or disabled")
+				return
+			}
+			if !Engine.S3.IsRemote(modeHash) {
+				if _, exists := Engine.Torc.Torrent(modeHash); exists {
+					MainHub.SendMsgU(User, "nfn", modeHash.HexString(), "error", "Torrent already exists with local storage")
+					return
+				}
+				if err := Engine.S3.markRemote(modeHash); err != nil {
+					Warn.Println("Error marking torrent as remote:", err)
+					MainHub.SendMsgU(User, "nfn", modeHash.HexString(), "error", "Unable to save S3 remote torrent mode")
+					return
+				}
+				markedRemote = true
+			}
+		}
 		trnt, new, err = Engine.Torc.AddTorrentSpec(spec)
 		if err != nil {
+			if markedRemote {
+				_ = Engine.S3.unmarkRemote(modeHash)
+			}
 			Warn.Println("Error adding Torrent Spec", err)
 			ih := spec.InfoHash
 			if trnt != nil {
@@ -81,6 +113,9 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 		}
 
 		if !new {
+			if markedRemote {
+				_ = Engine.S3.unmarkRemote(modeHash)
+			}
 			Info.Printf("Torrent %s is not new", spec.InfoHash)
 			MainHub.SendMsgU(User, "nfn", trnt.InfoHash().HexString(), "warning", "Torrent is not new")
 			if User != "" {
@@ -208,6 +243,19 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 	}
 }
 
+func specInfohash(spec *torrent.TorrentSpec) metainfo.Hash {
+	if spec == nil {
+		return metainfo.Hash{}
+	}
+	if spec.InfoHash != (metainfo.Hash{}) {
+		return spec.InfoHash
+	}
+	if spec.InfoHashV2.Ok {
+		return *spec.InfoHashV2.Value.ToShort()
+	}
+	return metainfo.Hash{}
+}
+
 // StartTorrent Starts Torrent given infohash
 func StartTorrent(User string, infohash metainfo.Hash, nofsdb bool) {
 	if User != "" {
@@ -268,6 +316,7 @@ func StartTorrent(User string, infohash metainfo.Hash, nofsdb bool) {
 	if Engine.Econfig.GetListenC() {
 		registerCompletionWatch(infohash, trnt, User, true)
 	}
+	watchAutoArchive(infohash, trnt)
 }
 
 // StopTorrent Stops Torrent given infohash
@@ -384,6 +433,18 @@ func DeleteTorrent(User string, infohash metainfo.Hash, notify ...string) {
 	}
 
 	RemoveTorrent(User, infohash, ack)
+	if Engine.S3.IsRemote(infohash) {
+		if err := purgeRemoteTorrent(infohash); err != nil {
+			Warn.Println("Error purging S3 remote torrent:", err)
+			MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Unable to delete S3 remote pieces: "+err.Error())
+			return
+		}
+	}
+	if err := purgeArchiveTorrent(infohash); err != nil {
+		Warn.Println("Error purging S3 archive:", err)
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Unable to delete S3 archive: "+err.Error())
+		return
+	}
 
 	var err error
 	if infohash.HexString() != "" {
@@ -563,6 +624,10 @@ func DeleteFilePath(User string, infohash metainfo.Hash, fp string, notify ...st
 	}
 	if infohash.HexString() == "" {
 		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Infohash Invalid!")
+		return
+	}
+	if Engine.S3.IsRemote(infohash) {
+		MainHub.SendMsgU(ack, "nfn", infohash.HexString(), "error", "Per-file deletion is not supported for S3 remote pieces; delete the whole torrent instead")
 		return
 	}
 
