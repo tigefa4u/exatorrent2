@@ -1,4 +1,4 @@
-exatorrent comes with beautiful performant Web Client written in svelte+Typescript but also comes with documented API so that custom clients(TUI, android app ,desktop app,etc.) can be created for it.
+exatorrent comes with a beautiful, performant Web Client written in React + TypeScript with Material UI, but also comes with documented API so that custom clients (TUI, Android app, desktop app, etc.) can be created for it.
 
 Here lies the documented API reference.
 
@@ -97,4 +97,3 @@ Some Requests namely `getalltorrents` , `gettorrents` , `gettorrentinfo`  are st
 
 ## Reference
 Please Read [wshandler](https://github.com/tigefa4u/exatorrent2/blob/main/internal/core/socket.go#L108) to get more details about API
-

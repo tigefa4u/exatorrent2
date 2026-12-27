@@ -1,0 +1,251 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import SwapVertRoundedIcon from '@mui/icons-material/SwapVertRounded';
+import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
+import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CircularProgress,
+  FormControl,
+  FormLabel,
+  IconButton,
+  InputAdornment,
+  Stack,
+  TextField,
+  Typography
+} from '@mui/material';
+import { SignIn } from '../partials/core';
+import slocation from '../slocation';
+import ColorModeIconDropdown from '../theme/ColorModeIconDropdown';
+
+export default function Signin() {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [usernameError, setUsernameError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Sign in - exatorrent';
+    try {
+      const stored = localStorage.getItem('exausername');
+      if (stored) {
+        setUsername(stored);
+      }
+    } catch (err) {
+      console.warn('Could not read the saved username', err);
+    }
+    return () => {
+      document.title = 'exatorrent';
+    };
+  }, []);
+
+  const validate = () => {
+    let valid = true;
+    if (!username) {
+      setUsernameError('Username is required.');
+      valid = false;
+    } else if (username.length <= 5) {
+      setUsernameError('Username must be longer than 5 characters.');
+      valid = false;
+    } else {
+      setUsernameError('');
+    }
+
+    if (!password) {
+      setPasswordError('Password is required.');
+      valid = false;
+    } else if (password.length <= 5) {
+      setPasswordError('Password must be longer than 5 characters.');
+      valid = false;
+    } else {
+      setPasswordError('');
+    }
+    return valid;
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAuthError('');
+    if (busy || !validate()) {
+      return;
+    }
+    setBusy(true);
+    try {
+      let target = '/';
+      try {
+        target = sessionStorage.getItem('exa_redirect') || '/';
+      } catch (err) {
+        console.warn('Could not read redirect target', err);
+      }
+      await SignIn(username, password);
+      setPassword('');
+      try {
+        sessionStorage.removeItem('exa_redirect');
+      } catch (err) {
+        console.warn('Could not clear redirect target', err);
+      }
+      slocation.goto(target);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Error authenticating');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box
+      sx={(theme) => ({
+        minHeight: '100dvh',
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        p: 2,
+        backgroundImage: 'radial-gradient(ellipse at 50% 50%, hsl(210, 100%, 97%), hsl(0, 0%, 100%))',
+        ...theme.applyStyles('dark', {
+          backgroundImage: 'radial-gradient(at 50% 50%, hsla(210, 100%, 16%, 0.5), hsl(220, 30%, 5%))'
+        })
+      })}
+    >
+      <ColorModeIconDropdown
+        aria-label="Change color mode"
+        sx={{ position: 'fixed', top: '1rem', right: '1rem' }}
+      />
+      <Card
+        variant="outlined"
+        sx={{
+          width: '100%',
+          maxWidth: 450,
+          p: { xs: 3, sm: 4 },
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2
+        }}
+      >
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+          <Box
+            sx={{
+              width: 38,
+              height: 38,
+              borderRadius: '999px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'primary.contrastText',
+              backgroundImage:
+                'linear-gradient(135deg, hsl(210, 98%, 60%) 0%, hsl(210, 100%, 35%) 100%)'
+            }}
+          >
+            <SwapVertRoundedIcon fontSize="small" />
+          </Box>
+          <Typography variant="h5" component="div">
+            exatorrent
+          </Typography>
+        </Stack>
+        <Stack spacing={0.5}>
+          <Typography
+            component="h1"
+            variant="h4"
+            sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
+          >
+            Sign in
+          </Typography>
+          <Typography color="text.secondary">
+            Sign in to your exatorrent account
+          </Typography>
+        </Stack>
+        {authError ? <Alert severity="error">{authError}</Alert> : null}
+        <Box
+          component="form"
+          onSubmit={handleSubmit}
+          noValidate
+          sx={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 2 }}
+        >
+          <FormControl>
+            <FormLabel htmlFor="username">Username</FormLabel>
+            <TextField
+              error={Boolean(usernameError)}
+              helperText={usernameError}
+              id="username"
+              name="username"
+              type="text"
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                if (usernameError) {
+                  setUsernameError('');
+                }
+              }}
+              placeholder="your username"
+              autoComplete="username"
+              autoFocus
+              required
+              fullWidth
+              variant="outlined"
+              color={usernameError ? 'error' : 'primary'}
+            />
+          </FormControl>
+          <FormControl>
+            <FormLabel htmlFor="password">Password</FormLabel>
+            <TextField
+              error={Boolean(passwordError)}
+              helperText={passwordError}
+              id="password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (passwordError) {
+                  setPasswordError('');
+                }
+              }}
+              placeholder="••••••"
+              autoComplete="current-password"
+              required
+              fullWidth
+              variant="outlined"
+              color={passwordError ? 'error' : 'primary'}
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        onClick={() => setShowPassword((value) => !value)}
+                        onMouseDown={(event) => event.preventDefault()}
+                        edge="end"
+                      >
+                        {showPassword ? (
+                          <VisibilityOffRoundedIcon />
+                        ) : (
+                          <VisibilityRoundedIcon />
+                        )}
+                      </IconButton>
+                    </InputAdornment>
+                  )
+                }
+              }}
+            />
+          </FormControl>
+          <Button
+            type="submit"
+            variant="contained"
+            size="large"
+            fullWidth
+            disabled={busy}
+            startIcon={busy ? <CircularProgress size={18} color="inherit" /> : undefined}
+          >
+            {busy ? 'Signing in…' : 'Sign in'}
+          </Button>
+        </Box>
+      </Card>
+    </Box>
+  );
+}

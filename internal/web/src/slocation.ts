@@ -1,6 +1,6 @@
-import { get, writable } from 'svelte/store';
+import { get, writable } from './store';
 
-type LocationState = Pick<Location, 'pathname' | 'search' | 'hash'>;
+export type LocationState = Pick<Location, 'pathname' | 'search' | 'hash'>;
 
 function currentLocation(): LocationState {
   if (typeof window === 'undefined') {

@@ -42,8 +42,11 @@ run = [
 ]
 
 [tasks.test]
-description = "Run Go tests"
-run = "go test ./..."
+description = "Run Go and web unit tests"
+run = [
+  "go test ./...",
+  "npm --prefix internal/web test"
+]
 
 [tasks.check]
 description = "Vet Go code and type-check the web client"

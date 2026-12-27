@@ -1,12 +1,13 @@
-@import 'tailwindcss';
-@plugin '@tailwindcss/forms' {
-  strategy: class;
+html,
+body,
+#app {
+  min-height: 100%;
 }
 
 body {
-  @apply bg-neutral-900;
+  margin: 0;
 }
 
-.noHL {
-  -webkit-tap-highlight-color: transparent;
+a {
+  color: inherit;
 }

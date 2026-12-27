@@ -1,5 +1,5 @@
-import { writable, get } from 'svelte/store';
-import type { Writable } from 'svelte/store';
+import { writable, get } from '../store';
+import type { Writable } from '../store';
 import slocation from '../slocation';
 
 export interface DlObject {
@@ -19,14 +19,14 @@ export interface RespObject {
   message: string;
 }
 
-interface FsFile {
+export interface FsFile {
   name: string;
   path: string;
   size: number;
   isdir: boolean;
 }
 
-interface TorrentFile {
+export interface TorrentFile {
   bytescompleted: number;
   displaypath: string;
   length: number;
@@ -35,7 +35,7 @@ interface TorrentFile {
   priority: number;
 }
 
-interface DevInfo {
+export interface DevInfo {
   arch: string;
   numbercpu: number;
   cpumodel: string;
@@ -46,7 +46,7 @@ interface DevInfo {
   goversion: string;
   startedat: string;
 }
-interface DevStats {
+export interface DevStats {
   cpucycles: number;
   diskfree: number;
   diskpercent: number;
@@ -56,7 +56,7 @@ interface DevStats {
   goroutines: number;
 }
 
-interface TorrentStats {
+export interface TorrentStats {
   TotalPeers: number;
   PendingPeers: number;
   ActivePeers: number;
@@ -76,20 +76,20 @@ interface TorrentStats {
   PiecesDirtiedBad: number;
 }
 
-interface UserConn {
+export interface UserConn {
   username: string;
   isadmin: boolean;
   contime: string;
 }
 
-interface Userrepr {
+export interface Userrepr {
   Username: string;
   Token: string;
   UserType: number;
   CreatedAt: string;
 }
 
-interface TorcSettings {
+export interface TorcSettings {
   TUploadRateLimiter: number;
   TDownloadRateLimiter: number;
   DisableLocalCache: boolean;
@@ -103,7 +103,7 @@ interface TorcSettings {
   DontRemoveCacheInfo: boolean;
 }
 
-interface DiskStats {
+export interface DiskStats {
   total: number;
   free: number;
   used: number;
@@ -111,11 +111,24 @@ interface DiskStats {
 }
 
 export let socket: WebSocket | undefined;
+
+function readStoredPreference(key: string): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    return localStorage.getItem(key);
+  } catch (err) {
+    console.warn('Could not read stored preference', key, err);
+    return null;
+  }
+}
+
 export const isSignedIn = writable(false);
 export const isDisConnected = writable(false);
 
-export const dontstart = writable('false');
-export const isAdmin = writable(false);
+export const dontstart = writable(readStoredPreference('dontstart') === 'true' ? 'true' : 'false');
+export const isAdmin = writable(readStoredPreference('exausertype') === 'admin');
 export const downloadslist: Writable<{ has: boolean; data: DlObject[] }> = writable({
   has: false,
   data: []
@@ -170,6 +183,12 @@ export interface ToastObject {
 }
 
 export const toasts: Writable<ToastObject[]> = writable([]);
+
+export function setDontStartPreference(value: boolean) {
+  const next = value ? 'true' : 'false';
+  localStorage.setItem('dontstart', next);
+  dontstart.set(next);
+}
 
 let toastSeq = 0;
 const MAX_TOASTS = 5;
@@ -318,6 +337,13 @@ let handleAuthFailure = () => {
   rejectAllWaiters('Session expired');
   disposeSocket();
   clearAuthState(false);
+  if (typeof window !== 'undefined' && window.location.pathname !== '/signin') {
+    try {
+      sessionStorage.setItem('exa_redirect', window.location.pathname + window.location.search);
+    } catch (err) {
+      console.warn('Could not preserve redirect target', err);
+    }
+  }
   slocation.goto('/signin');
 };
 
@@ -404,7 +430,14 @@ let wonopenfn = () => {
   flushPendingSends();
   const curobj = get(slocation);
   if (curobj?.pathname === '/signin') {
-    slocation.goto('/');
+    let target = '/';
+    try {
+      target = sessionStorage.getItem('exa_redirect') || '/';
+      sessionStorage.removeItem('exa_redirect');
+    } catch (err) {
+      console.warn('Could not read redirect target', err);
+    }
+    slocation.goto(target);
   }
 };
 
@@ -471,6 +504,12 @@ export let SignIn = async (username: string, password: string) => {
     throw new Error('Unable to reach server');
   }
   if (!res.ok) {
+    if (res.status === 429) {
+      throw new Error('Too many authentication attempts. Try again later.');
+    }
+    if (res.status === 400 || res.status === 401) {
+      throw new Error('Invalid username or password');
+    }
     throw new Error('Error Authenticating');
   }
   let data: any;
@@ -478,6 +517,14 @@ export let SignIn = async (username: string, password: string) => {
     data = await res.json();
   } catch (err) {
     throw new Error('Invalid server response');
+  }
+  if (data?.usertype === 'disabled') {
+    try {
+      await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch (err) {
+      console.warn('Could not clear disabled session', err);
+    }
+    throw new Error('This account is disabled');
   }
   localStorage.setItem('exausername', username);
   localStorage.setItem('exausertype', data?.usertype ?? 'user');
@@ -732,6 +779,11 @@ export let SignOut = async () => {
   }
   disposeSocket();
   clearAuthState(true);
+  try {
+    sessionStorage.removeItem('exa_redirect');
+  } catch (err) {
+    console.warn('Could not clear redirect target', err);
+  }
   slocation.goto('/signin');
 };
 

@@ -12,7 +12,7 @@
 * It can be run locally or be hosted in Remote Server with good resources. 
 * It is a single binary with minimal external dependencies (Linux release targets are statically linked).
 * It is lightweight and light on resources. 
-* It comes with Beautiful Responsive Web Client written in Svelte and Typescript.
+* It comes with a Beautiful Responsive Web Client built with React, TypeScript, and Material UI.
 * Thanks to documented [WebSocket](https://datatracker.ietf.org/doc/html/rfc6455) [API](docs/API.md) of exatorrent , custom client can be created.
 * It supports Single User Mode and Multi User Mode.
 * Torrented Files are stored in local disk can be downloaded and streamed via HTTP/Browser/Media Players.
@@ -60,7 +60,7 @@ mise run dev     # build web client + app, then run locally
 ```
 
 Use `mise run build`, `mise run test`, and `mise run check` for builds and
-checks, or `mise run web-watch` while iterating on the Svelte client. See
+checks, or `mise run web-watch` while iterating on the React/MUI client. See
 [Build Docs](docs/build.md#local-development-with-mise) for the full task list
 and mise override/lockfile workflow.
 
@@ -78,6 +78,7 @@ and mise override/lockfile workflow.
 * Perform Actions on Torrent [Completion](docs/config.md#actions-on-torrent-completion) (Optional)
 * Powered by [anacrolix/torrent](https://github.com/anacrolix/torrent)
 * Download/Upload [Rate limiter](docs/usage.md#rate-limiter) (Optional)
+* Material UI light/dark theme with a persistent desktop sidebar and mobile drawer navigation
 * Apply [Blocklist](docs/usage.md#blocklist) (Optional)
 * [Configurable](docs/config.md) via Config File but works fine with Zero Configuration
 * Share Files by Unlocking Torrent or Lock Torrent (protect by Auth)  to prevent External Access 

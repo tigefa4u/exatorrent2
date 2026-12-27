@@ -1,7 +1,8 @@
 # Build Docs
 
 `exatorrent` is written in [Go](https://go.dev/) and ships an embedded web client
-written in [Svelte](https://svelte.dev/) and [TypeScript](https://www.typescriptlang.org/).
+written in [React](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), and
+[Material UI](https://mui.com/material-ui/).
 The web client is bundled with [esbuild](https://esbuild.github.io/) and embedded
 into the final binary with Go's [embed](https://pkg.go.dev/embed).
 
@@ -54,8 +55,8 @@ Useful mise tasks:
 | `app` | `mise run app` | Build the Go application with the Makefile |
 | `build` | `mise run build` | Build the web client, then the application |
 | `dev` | `mise run dev` | Build the web client and application, then run it |
-| `test` | `mise run test` | Run Go tests |
-| `check` | `mise run check` | Run `go vet` and `svelte-check` |
+| `test` | `mise run test` | Run Go tests and web unit tests |
+| `check` | `mise run check` | Run `go vet` and TypeScript type-checking |
 
 Run `mise tasks ls` to list them and `mise run --dry-run dev` to preview a task.
 Because the web client is embedded in the binary, rebuild and restart the app
@@ -113,6 +114,8 @@ app-linux-*`) and the Docker build remain statically linked for distribution.
 
 * See [Building Docker/Podman Images](./docker.md#building-podman--docker-container-image)
   for container builds.
-* The web build uses Tailwind CSS 4's PostCSS plugin from `internal/web/src/index.css`
-  and the Svelte 5 compiler directly for TypeScript. `npm run check` runs
-  `svelte-check` against the same setup.
+* The web client uses React 19, Material UI 9.6, Emotion, and the official
+  Material UI dashboard/sign-in template theme. `npm run build` bundles it with
+  esbuild, `npm run check` runs `tsc --noEmit`, and `npm run test` runs the
+  Vitest suite (store, theme color mode, auth flow, WebSocket protocol, and
+  sign-in validation).
