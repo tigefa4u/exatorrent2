@@ -393,6 +393,7 @@ func wshandler(uc *UserConn, req *ConReq) {
 			}
 			Configmu.Lock()
 			oldListen := Engine.Econfig.ListenCompletion
+			oldTranscode := Engine.Econfig.TranscodeOnComplete
 			Engine.Econfig = newconfig
 			Configmu.Unlock()
 			if oldListen != newconfig.ListenCompletion {
@@ -404,6 +405,14 @@ func wshandler(uc *UserConn, req *ConReq) {
 						if eachtrnt != nil {
 							registerCompletionWatch(eachtrnt.InfoHash(), eachtrnt, "", false)
 						}
+					}
+				}
+			}
+			if !oldTranscode && newconfig.TranscodeOnComplete {
+				trntlist := Engine.Torc.Torrents()
+				for _, eachtrnt := range trntlist {
+					if eachtrnt != nil {
+						watchAutoTranscode(eachtrnt.InfoHash(), eachtrnt, "")
 					}
 				}
 			}

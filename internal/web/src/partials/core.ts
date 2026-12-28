@@ -104,6 +104,11 @@ export interface TorcSettings {
   listencompletion: boolean;
   hookposturl: string;
   notifyoncomplete: boolean;
+  transcodeoncomplete: boolean;
+  transcodeffmpegpath: string;
+  transcodevaapidevice: string;
+  transcodeqp: number;
+  transcodedeletesource: boolean;
 }
 
 export type S3GuardMode = 'StableEtag' | 'Version';

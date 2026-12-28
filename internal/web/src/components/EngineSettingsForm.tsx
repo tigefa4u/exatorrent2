@@ -22,6 +22,11 @@ interface EngineFormState {
   listencompletion: boolean;
   notifyoncomplete: boolean;
   hookposturl: string;
+  transcodeoncomplete: boolean;
+  transcodeffmpegpath: string;
+  transcodevaapidevice: string;
+  transcodeqp: string;
+  transcodedeletesource: boolean;
 }
 
 type FormErrors = Partial<Record<keyof EngineFormState, string>>;
@@ -52,7 +57,12 @@ function toForm(config: TorcSettings): EngineFormState {
     lockbydefault: Boolean(config.lockbydefault),
     listencompletion: Boolean(config.listencompletion),
     notifyoncomplete: Boolean(config.notifyoncomplete),
-    hookposturl: config.hookposturl ?? ''
+    hookposturl: config.hookposturl ?? '',
+    transcodeoncomplete: Boolean(config.transcodeoncomplete),
+    transcodeffmpegpath: config.transcodeffmpegpath ?? 'ffmpeg',
+    transcodevaapidevice: config.transcodevaapidevice ?? '/dev/dri/renderD128',
+    transcodeqp: config.transcodeqp != null ? String(config.transcodeqp) : '22',
+    transcodedeletesource: Boolean(config.transcodedeletesource)
   };
 }
 
@@ -195,6 +205,21 @@ export default function EngineSettingsForm() {
       nextErrors.trackerlisturls = t('Enter valid HTTP(S) URLs.');
     }
 
+    const transcodeQP = Number(form.transcodeqp.trim());
+    if (!form.transcodeqp.trim() || !Number.isFinite(transcodeQP) || !Number.isInteger(transcodeQP) || transcodeQP < 1 || transcodeQP > 51) {
+      nextErrors.transcodeqp = t('Enter a whole number between 1 and 51.');
+    }
+
+    const transcodeFFmpegPath = form.transcodeffmpegpath.trim();
+    if (form.transcodeoncomplete && !transcodeFFmpegPath) {
+      nextErrors.transcodeffmpegpath = t('FFmpeg path is required when transcoding is enabled.');
+    }
+
+    const transcodeVAAPIDevice = form.transcodevaapidevice.trim();
+    if (form.transcodeoncomplete && !transcodeVAAPIDevice) {
+      nextErrors.transcodevaapidevice = t('VAAPI device is required when transcoding is enabled.');
+    }
+
     if (Object.keys(nextErrors).length > 0) {
       return { payload: null, nextErrors };
     }
@@ -214,7 +239,12 @@ export default function EngineSettingsForm() {
         lockbydefault: form.lockbydefault,
         listencompletion: form.listencompletion,
         hookposturl: hookURL,
-        notifyoncomplete: form.notifyoncomplete
+        notifyoncomplete: form.notifyoncomplete,
+        transcodeoncomplete: form.transcodeoncomplete,
+        transcodeffmpegpath: transcodeFFmpegPath,
+        transcodevaapidevice: transcodeVAAPIDevice,
+        transcodeqp: transcodeQP,
+        transcodedeletesource: form.transcodedeletesource
       }
     };
   };
@@ -400,6 +430,62 @@ export default function EngineSettingsForm() {
               size="small"
               fullWidth
               sx={fullWidthFieldSx}
+            />
+          </Box>
+        </Stack>
+
+        <Divider />
+
+        <Stack spacing={1.5}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase' }}>
+            {t('Automatic H.265 transcoding')}
+          </Typography>
+          <Box sx={fieldGridSx}>
+            <SwitchSetting
+              label={t('Transcode completed torrents')}
+              description={t('After a torrent completes, transcode H.264 videos to H.265 MKV with FFmpeg VAAPI.')}
+              checked={form.transcodeoncomplete}
+              disabled={saving}
+              onChange={(checked) => updateField('transcodeoncomplete', checked)}
+            />
+            <SwitchSetting
+              label={t('Delete source after transcode')}
+              description={t('Delete the original video after the H.265 output is verified and smaller. Stops seeding that file.')}
+              checked={form.transcodedeletesource}
+              disabled={saving}
+              onChange={(checked) => updateField('transcodedeletesource', checked)}
+            />
+            <TextField
+              label={t('FFmpeg path')}
+              placeholder="ffmpeg"
+              value={form.transcodeffmpegpath}
+              onChange={(event) => updateField('transcodeffmpegpath', event.target.value)}
+              error={Boolean(errors.transcodeffmpegpath)}
+              helperText={errors.transcodeffmpegpath || t('FFmpeg executable used for transcoding. Leave the default to use PATH.')}
+              size="small"
+              fullWidth
+              sx={fullWidthFieldSx}
+            />
+            <TextField
+              label={t('VAAPI render device')}
+              placeholder="/dev/dri/renderD128"
+              value={form.transcodevaapidevice}
+              onChange={(event) => updateField('transcodevaapidevice', event.target.value)}
+              error={Boolean(errors.transcodevaapidevice)}
+              helperText={errors.transcodevaapidevice || t('DRM render node used by FFmpeg VAAPI encoding.')}
+              size="small"
+              fullWidth
+            />
+            <TextField
+              label={t('HEVC QP')}
+              type="number"
+              value={form.transcodeqp}
+              onChange={(event) => updateField('transcodeqp', event.target.value)}
+              error={Boolean(errors.transcodeqp)}
+              helperText={errors.transcodeqp || t('Constant QP for hevc_vaapi (1-51, lower is higher quality).')}
+              size="small"
+              fullWidth
+              slotProps={{ htmlInput: { min: 1, max: 51, step: 1 } }}
             />
           </Box>
         </Stack>

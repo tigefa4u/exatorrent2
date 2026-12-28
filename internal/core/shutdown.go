@@ -8,6 +8,7 @@ var shutdownOnce sync.Once
 func Shutdown() {
 	shutdownOnce.Do(func() {
 		Warn.Println("Closing exatorrent")
+		transcodeCancel()
 		if Engine.Torc != nil {
 			Engine.Torc.Close()
 		}

@@ -370,6 +370,12 @@ type EngConfig struct {
 	ListenCompletion bool   `json:"listencompletion"`
 	HookPostURL      string `json:"hookposturl"`
 	NotifyOnComplete bool   `json:"notifyoncomplete"`
+
+	TranscodeOnComplete   bool   `json:"transcodeoncomplete"`
+	TranscodeFFmpegPath   string `json:"transcodeffmpegpath"`
+	TranscodeVAAPIDevice  string `json:"transcodevaapidevice"`
+	TranscodeQP           int    `json:"transcodeqp"`
+	TranscodeDeleteSource bool   `json:"transcodedeletesource"` // Deletes original video after verified transcode
 }
 
 func (ec *EngConfig) GetDTU() (ret bool) {
@@ -458,6 +464,13 @@ func (ec *EngConfig) GetNOC() (ret bool) {
 	return
 }
 
+func (ec *EngConfig) GetTOC() (ret bool) {
+	Configmu.Lock()
+	ret = ec.TranscodeOnComplete
+	Configmu.Unlock()
+	return
+}
+
 func (ec *EngConfig) WriteConfig() (err error) {
 	_ = os.Remove(filepath.Join(Dirconfig.ConfigDir, "engconfig.json"))
 	f, err := os.OpenFile(filepath.Join(Dirconfig.ConfigDir, "engconfig.json"), os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
@@ -488,6 +501,17 @@ func (ec *EngConfig) Normalize() {
 	}
 	if ec.GlobalSeedRatio < 0 {
 		ec.GlobalSeedRatio = 0
+	}
+	ec.TranscodeFFmpegPath = strings.TrimSpace(ec.TranscodeFFmpegPath)
+	if ec.TranscodeFFmpegPath == "" {
+		ec.TranscodeFFmpegPath = defaultTranscodeFFmpegPath
+	}
+	ec.TranscodeVAAPIDevice = strings.TrimSpace(ec.TranscodeVAAPIDevice)
+	if ec.TranscodeVAAPIDevice == "" {
+		ec.TranscodeVAAPIDevice = defaultTranscodeVAAPIDevice
+	}
+	if ec.TranscodeQP == 0 {
+		ec.TranscodeQP = defaultTranscodeQP
 	}
 }
 
@@ -525,6 +549,17 @@ func (ec *EngConfig) Validate() error {
 	for _, raw := range ec.TrackerListURLs {
 		if err := validateHTTPURL(raw); err != nil {
 			return fmt.Errorf("invalid trackerlisturl %q: %w", raw, err)
+		}
+	}
+	if ec.TranscodeQP < 1 || ec.TranscodeQP > 51 {
+		return fmt.Errorf("transcodeqp must be between 1 and 51")
+	}
+	if ec.TranscodeOnComplete {
+		if strings.TrimSpace(ec.TranscodeFFmpegPath) == "" {
+			return fmt.Errorf("transcodeffmpegpath is required when transcodeoncomplete is enabled")
+		}
+		if strings.TrimSpace(ec.TranscodeVAAPIDevice) == "" {
+			return fmt.Errorf("transcodevaapidevice is required when transcodeoncomplete is enabled")
 		}
 	}
 	return nil

@@ -317,6 +317,9 @@ func StartTorrent(User string, infohash metainfo.Hash, nofsdb bool) {
 		registerCompletionWatch(infohash, trnt, User, true)
 	}
 	watchAutoArchive(infohash, trnt)
+	if Engine.Econfig.GetTOC() {
+		watchAutoTranscode(infohash, trnt, User)
+	}
 }
 
 // StopTorrent Stops Torrent given infohash

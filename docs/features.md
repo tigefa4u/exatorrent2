@@ -20,6 +20,8 @@ Files downloaded via Torrenting in `exatorrent` can be retrieved or streamed or 
 
 `exatorrent` can optionally use S3-compatible storage (AWS S3, MinIO, Cloudflare R2, Backblaze B2, Wasabi, Ceph RGW, and others). **Mode B** stores verified torrent pieces directly as S3 objects using a Spill-inspired design, selected per torrent from the add dialog. **Mode A** uploads whole files from completed local torrents as an optional archive/offload while keeping local files and seeding. See [S3-compatible storage](./s3-compatible.md) for configuration, guards, catalog backup, and limitations.
 
+Completed local torrents can optionally be transcoded to smaller H.265 MKV files with FFmpeg VAAPI (constant QP, 1080p30, audio/subtitles copied). Outputs are verified for codec, duration, and smaller size before promotion; the original is kept unless deletion is enabled. See [Automatic H.265 transcoding](./config.md#automatic-h265-transcoding).
+
 
 `exatorrent` is multi-users (with admin users as administrators ) but also works fine in single user context . All users are authenticated to access `exatorrent` .
 

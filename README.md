@@ -85,6 +85,7 @@ and mise override/lockfile workflow.
 * Auto Fetch Torrent Metainfo from Online/Local Metainfo Cache
 * Download Directory as Zip or as Tarball
 * Optional [S3-compatible storage](docs/s3-compatible.md): remote piece storage (per torrent) and archive/offload
+* Optional automatic H.265 transcoding of completed torrents with FFmpeg VAAPI, with verified size and duration checks ([config](docs/config.md#automatic-h265-transcoding))
 * Stream directly on Browser or [VLC](https://www.videolan.org/vlc/) or [mpv](https://mpv.io/) or other Media Players
 * [Documented API](docs/API.md)
 * Uses Sqlite3 (embedded database with no setup and no configuration) by Default for [Database](docs/database.md) but PostgreSQL can be used instead too
