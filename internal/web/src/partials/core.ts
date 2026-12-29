@@ -1,3 +1,4 @@
+import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 import { writable, get } from '../store';
 import type { Writable } from '../store';
 import slocation from '../slocation';
@@ -608,20 +609,7 @@ type NostrProvider = {
   signEvent: (event: { pubkey: string; kind: number; created_at: number; tags: string[][]; content: string }) => Promise<unknown>;
 };
 
-export let SignInWithNostr = async () => {
-  const provider = (window as unknown as { nostr?: NostrProvider }).nostr;
-  if (!provider?.getPublicKey || !provider?.signEvent) {
-    throw new Error('Nostr extension not found');
-  }
-  let pubkey: string;
-  try {
-    pubkey = await provider.getPublicKey();
-  } catch (err) {
-    throw new Error('Could not read Nostr public key');
-  }
-  if (!pubkey) {
-    throw new Error('Could not read Nostr public key');
-  }
+const requestNostrChallenge = async (): Promise<string> => {
   let challengeRes: Response;
   try {
     challengeRes = await fetch('/api/nostr/auth', {
@@ -648,24 +636,10 @@ export let SignInWithNostr = async () => {
   if (typeof challenge !== 'string' || !challenge) {
     throw new Error('Invalid server response');
   }
-  let signedEvent: unknown;
-  try {
-    signedEvent = await provider.signEvent({
-      pubkey,
-      kind: 22242,
-      created_at: Math.floor(Date.now() / 1000),
-      tags: [
-        ['relay', window.location.origin],
-        ['challenge', challenge]
-      ],
-      content: ''
-    });
-  } catch (err) {
-    throw new Error('Nostr signing was cancelled');
-  }
-  if (!signedEvent) {
-    throw new Error('Nostr signing failed');
-  }
+  return challenge;
+};
+
+const submitNostrAuth = async (signedEvent: unknown, pubkey: string) => {
   let res: Response;
   try {
     res = await fetch('/api/nostr/auth', {
@@ -687,6 +661,82 @@ export let SignInWithNostr = async () => {
     throw new Error('Error Authenticating');
   }
   await finishSignIn(res, pubkey);
+};
+
+export let SignInWithNostr = async () => {
+  const provider = (window as unknown as { nostr?: NostrProvider }).nostr;
+  if (!provider?.getPublicKey || !provider?.signEvent) {
+    throw new Error('Nostr extension not found');
+  }
+  let pubkey: string;
+  try {
+    pubkey = await provider.getPublicKey();
+  } catch (err) {
+    throw new Error('Could not read Nostr public key');
+  }
+  if (!pubkey) {
+    throw new Error('Could not read Nostr public key');
+  }
+  const challenge = await requestNostrChallenge();
+  let signedEvent: unknown;
+  try {
+    signedEvent = await provider.signEvent({
+      pubkey,
+      kind: 22242,
+      created_at: Math.floor(Date.now() / 1000),
+      tags: [
+        ['relay', window.location.origin],
+        ['challenge', challenge]
+      ],
+      content: ''
+    });
+  } catch (err) {
+    throw new Error('Nostr signing was cancelled');
+  }
+  if (!signedEvent) {
+    throw new Error('Nostr signing failed');
+  }
+  await submitNostrAuth(signedEvent, pubkey);
+};
+
+export let SignInWithNsec = async (nsec: string) => {
+  let secretKey: Uint8Array;
+  try {
+    const decoded = nip19.decode(nsec.trim());
+    if (decoded.type !== 'nsec') {
+      throw new Error('not an nsec key');
+    }
+    secretKey = decoded.data as Uint8Array;
+  } catch (err) {
+    throw new Error('Invalid nsec key');
+  }
+  let pubkey: string;
+  try {
+    pubkey = getPublicKey(secretKey);
+  } catch (err) {
+    throw new Error('Invalid nsec key');
+  }
+  const challenge = await requestNostrChallenge();
+  let signedEvent: unknown;
+  try {
+    signedEvent = finalizeEvent(
+      {
+        kind: 22242,
+        created_at: Math.floor(Date.now() / 1000),
+        tags: [
+          ['relay', window.location.origin],
+          ['challenge', challenge]
+        ],
+        content: ''
+      },
+      secretKey
+    );
+  } catch (err) {
+    throw new Error('Nostr signing failed');
+  } finally {
+    secretKey.fill(0);
+  }
+  await submitNostrAuth(signedEvent, pubkey);
 };
 
 export let SocketHandler = (event: MessageEvent) => {

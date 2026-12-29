@@ -4,20 +4,23 @@ import AppTheme from '../theme/AppTheme';
 import slocation from '../slocation';
 import Signin from './Signin';
 
-const { signInMock, signInWithNostrMock } = vi.hoisted(() => ({
+const { signInMock, signInWithNostrMock, signInWithNsecMock } = vi.hoisted(() => ({
   signInMock: vi.fn(),
-  signInWithNostrMock: vi.fn()
+  signInWithNostrMock: vi.fn(),
+  signInWithNsecMock: vi.fn()
 }));
 
 vi.mock('../partials/core', () => ({
   SignIn: signInMock,
-  SignInWithNostr: signInWithNostrMock
+  SignInWithNostr: signInWithNostrMock,
+  SignInWithNsec: signInWithNsecMock
 }));
 
 describe('Signin page', () => {
   beforeEach(() => {
     signInMock.mockReset();
     signInWithNostrMock.mockReset();
+    signInWithNsecMock.mockReset();
     slocation.replace('/');
     sessionStorage.clear();
   });
@@ -86,5 +89,26 @@ describe('Signin page', () => {
       expect(window.location.pathname).toBe('/stats');
     });
     expect(sessionStorage.getItem('exa_redirect')).toBeNull();
+  });
+
+  it('requires an nsec and signs in through the nsec form', async () => {
+    signInWithNsecMock.mockResolvedValue(undefined);
+    render(
+      <AppTheme>
+        <Signin />
+      </AppTheme>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with nsec' }));
+    expect(await screen.findByText('Nostr secret key is required.')).toBeTruthy();
+    expect(signInWithNsecMock).not.toHaveBeenCalled();
+
+    const nsec = 'nsec1examplekey';
+    fireEvent.change(screen.getByLabelText('Nostr secret key (nsec)'), { target: { value: nsec } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with nsec' }));
+
+    await waitFor(() => {
+      expect(signInWithNsecMock).toHaveBeenCalledWith(nsec);
+      expect(window.location.pathname).toBe('/');
+    });
   });
 });

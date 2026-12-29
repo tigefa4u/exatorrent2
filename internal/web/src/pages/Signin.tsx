@@ -5,7 +5,7 @@ import SwapVertRoundedIcon from '@mui/icons-material/SwapVertRounded';
 import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
 import { Alert, Box, Button, Card, CircularProgress, FormControl, FormLabel, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material';
-import { SignIn, SignInWithNostr } from '../partials/core';
+import { SignIn, SignInWithNostr, SignInWithNsec } from '../partials/core';
 import { useTranslation } from '../i18n';
 import slocation from '../slocation';
 import LanguageIconDropdown from '../components/LanguageIconDropdown';
@@ -21,6 +21,10 @@ export default function Signin() {
   const [authError, setAuthError] = useState('');
   const [busy, setBusy] = useState(false);
   const [nostrBusy, setNostrBusy] = useState(false);
+  const [nsec, setNsec] = useState('');
+  const [showNsec, setShowNsec] = useState(false);
+  const [nsecError, setNsecError] = useState('');
+  const [nsecBusy, setNsecBusy] = useState(false);
 
   const getRedirectTarget = () => {
     try {
@@ -85,7 +89,7 @@ export default function Signin() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAuthError('');
-    if (busy || !validate()) {
+    if (busy || nostrBusy || nsecBusy || !validate()) {
       return;
     }
     setBusy(true);
@@ -103,7 +107,7 @@ export default function Signin() {
 
   const handleNostrSignIn = async () => {
     setAuthError('');
-    if (busy || nostrBusy) {
+    if (busy || nostrBusy || nsecBusy) {
       return;
     }
     setNostrBusy(true);
@@ -115,6 +119,30 @@ export default function Signin() {
       setAuthError(err instanceof Error ? t(err.message) : t('Error authenticating'));
     } finally {
       setNostrBusy(false);
+    }
+  };
+
+  const handleNsecSignIn = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAuthError('');
+    if (busy || nostrBusy || nsecBusy) {
+      return;
+    }
+    if (!nsec.trim()) {
+      setNsecError(t('Nostr secret key is required.'));
+      return;
+    }
+    setNsecError('');
+    setNsecBusy(true);
+    try {
+      const target = getRedirectTarget();
+      await SignInWithNsec(nsec);
+      setNsec('');
+      completeSignIn(target);
+    } catch (err) {
+      setAuthError(err instanceof Error ? t(err.message) : t('Error authenticating'));
+    } finally {
+      setNsecBusy(false);
     }
   };
 
@@ -230,14 +258,58 @@ export default function Signin() {
               }}
             />
           </FormControl>
-          <Button type="submit" variant="contained" size="large" fullWidth disabled={busy || nostrBusy} startIcon={busy ? <CircularProgress size={18} color="inherit" /> : undefined}>
+          <Button type="submit" variant="contained" size="large" fullWidth disabled={busy || nostrBusy || nsecBusy} startIcon={busy ? <CircularProgress size={18} color="inherit" /> : undefined}>
             {busy ? t('Signing in…') : t('Sign in')}
           </Button>
-          <Button type="button" variant="outlined" size="large" fullWidth disabled={busy || nostrBusy} onClick={() => void handleNostrSignIn()} startIcon={nostrBusy ? <CircularProgress size={18} color="inherit" /> : <KeyRoundedIcon />}>
+          <Button type="button" variant="outlined" size="large" fullWidth disabled={busy || nostrBusy || nsecBusy} onClick={() => void handleNostrSignIn()} startIcon={nostrBusy ? <CircularProgress size={18} color="inherit" /> : <KeyRoundedIcon />}>
             {nostrBusy ? t('Signing in…') : t('Sign in with Nostr')}
           </Button>
           <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
             {t('Uses your Nostr browser extension (NIP-07).')}
+          </Typography>
+        </Box>
+        <Box component="form" onSubmit={handleNsecSignIn} noValidate sx={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 2, borderTop: 1, borderColor: 'divider', pt: 2 }}>
+          <FormControl>
+            <FormLabel htmlFor="nsec">{t('Nostr secret key (nsec)')}</FormLabel>
+            <TextField
+              error={Boolean(nsecError)}
+              helperText={nsecError}
+              id="nsec"
+              name="nsec"
+              type={showNsec ? 'text' : 'password'}
+              value={nsec}
+              onChange={(event) => {
+                setNsec(event.target.value);
+                if (nsecError) {
+                  setNsecError('');
+                }
+              }}
+              placeholder="nsec1…"
+              autoComplete="off"
+              spellCheck={false}
+              required
+              fullWidth
+              variant="outlined"
+              color={nsecError ? 'error' : 'primary'}
+              slotProps={{
+                htmlInput: { autoCapitalize: 'none' },
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton aria-label={showNsec ? t('Hide nsec') : t('Show nsec')} onClick={() => setShowNsec((value) => !value)} onMouseDown={(event) => event.preventDefault()} edge="end">
+                        {showNsec ? <VisibilityOffRoundedIcon /> : <VisibilityRoundedIcon />}
+                      </IconButton>
+                    </InputAdornment>
+                  )
+                }
+              }}
+            />
+          </FormControl>
+          <Button type="submit" variant="outlined" size="large" fullWidth disabled={busy || nostrBusy || nsecBusy} startIcon={nsecBusy ? <CircularProgress size={18} color="inherit" /> : <KeyRoundedIcon />}>
+            {nsecBusy ? t('Signing in…') : t('Sign in with nsec')}
+          </Button>
+          <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
+            {t('Used locally and never stored.')}
           </Typography>
         </Box>
       </Card>

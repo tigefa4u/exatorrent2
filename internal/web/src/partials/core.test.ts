@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiFileUrl, Connect, Disconnect, dontstart, downloadslist, encodePathSegments, fileSize, isAdmin, isDisConnected, progressPercent, resplist, safeNumber, safeRatio, Send, setDontStartPreference, SignIn, SignInWithNostr, SocketHandler, toasts } from './core';
+import { generateSecretKey, getPublicKey as getNostrPublicKey, nip19 } from 'nostr-tools';
+import { apiFileUrl, Connect, Disconnect, dontstart, downloadslist, encodePathSegments, fileSize, isAdmin, isDisConnected, progressPercent, resplist, safeNumber, safeRatio, Send, setDontStartPreference, SignIn, SignInWithNostr, SignInWithNsec, SocketHandler, toasts } from './core';
 import { get } from '../store';
 
 class FakeWebSocket {
@@ -193,6 +194,62 @@ describe('authentication flow', () => {
   it('reports when no Nostr extension is available', async () => {
     delete (window as unknown as { nostr?: unknown }).nostr;
     await expect(SignInWithNostr()).rejects.toThrow('Nostr extension not found');
+  });
+
+  it('signs in with an nsec key and never stores it', async () => {
+    Disconnect();
+    isDisConnected.set(false);
+    localStorage.clear();
+    const secretKey = generateSecretKey();
+    const nsec = nip19.nsecEncode(secretKey);
+    const pubkey = getNostrPublicKey(secretKey);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ challenge: 'challenge-nsec' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ usertype: 'admin' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await SignInWithNsec(nsec);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/nostr/auth', expect.objectContaining({ method: 'GET', credentials: 'same-origin' }));
+    const body = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body));
+    expect(body).toMatchObject({
+      pubkey,
+      kind: 22242,
+      tags: [
+        ['relay', window.location.origin],
+        ['challenge', 'challenge-nsec']
+      ],
+      content: ''
+    });
+    expect(typeof body.sig).toBe('string');
+    expect(body.sig).toHaveLength(128);
+    expect(localStorage.getItem('exausername')).toBe(pubkey);
+    expect(localStorage.getItem('exausertype')).toBe('admin');
+    expect(localStorage.getItem('exapassword')).toBeNull();
+    expect(localStorage.getItem('exasession')).toBeNull();
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key) {
+        expect(localStorage.getItem(key)).not.toContain(nsec);
+      }
+    }
+    Disconnect();
+    isDisConnected.set(false);
+  });
+
+  it('rejects invalid nsec keys', async () => {
+    await expect(SignInWithNsec('not-an-nsec')).rejects.toThrow('Invalid nsec key');
   });
 });
 
