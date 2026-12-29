@@ -19,6 +19,13 @@ var defaultNostrRelays = []string{
 	"wss://nos.lol",
 	"wss://relay.nostr.band",
 	"wss://relay.primal.net",
+	"wss://gitnostr.com",
+	"wss://index.ngit.dev",
+	"wss://relay.cyberguy.fyi",
+	"wss://relay.ditto.pub",
+	"wss://relay.momostr.pink",
+	"wss://relay.ngit.dev",
+	"wss://relay.porntr.net",
 }
 
 const (
