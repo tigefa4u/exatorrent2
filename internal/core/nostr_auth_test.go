@@ -86,7 +86,7 @@ func postNostrAuth(t *testing.T, remoteAddr string, event nostrAuthEvent) *httpt
 func TestNostrAuthAuthenticatesExistingUser(t *testing.T) {
 	udb := setupAuthTestUser(t)
 	priv, pubkey := newNostrTestKey(t)
-	if err := udb.Add(pubkey, "password123", 0); err != nil {
+	if err := udb.Add(pubkey, "password123", 1); err != nil {
 		t.Fatal(err)
 	}
 	challenge := requestNostrChallenge(t, "192.0.2.31:1234")
@@ -102,8 +102,8 @@ func TestNostrAuthAuthenticatesExistingUser(t *testing.T) {
 	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
 		t.Fatal(err)
 	}
-	if response.UserType != "user" {
-		t.Fatalf("usertype = %q, want user", response.UserType)
+	if response.UserType != "admin" {
+		t.Fatalf("usertype = %q, want admin", response.UserType)
 	}
 	foundCookie := false
 	for _, cookie := range rec.Result().Cookies() {

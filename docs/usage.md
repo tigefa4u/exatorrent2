@@ -31,6 +31,12 @@ On first use, `exatorrent` creates the admin user with username `adminuser` . Si
 exatorrent -admin "mycustomadminusername"
 ```
 
+`-admin` also accepts a Nostr `npub` (or its 64-character hex pubkey) on first run. The admin account is created with the hex pubkey as its username and no usable password; sign in through the Nostr `AUTH` flow with a NIP-07 extension loaded with the matching `nsec`.
+
+```bash
+exatorrent -admin "npub1..."
+```
+
 You are advised to use custom username for default admin using this flag . You can always change password of default admin or other users later .
 
 ### `-cert`

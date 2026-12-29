@@ -2,6 +2,8 @@ package core
 
 import (
 	"bufio"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -78,7 +80,7 @@ func Initialize() {
 	flag.StringVar(&Flagconfig.TLSKeyPath, "key", "", "<path> Path to TLS Key (Required for HTTPS)")
 	flag.StringVar(&Flagconfig.TLSCertPath, "cert", "", "<path> Path to TLS Certificate (Required for HTTPS)")
 	flag.StringVar(&Dirconfig.DirPath, "dir", "exadir", `<path> exatorrent Directory (Default: "exadir")`)
-	flag.StringVar(&auser, "admin", "adminuser", `<user> Default admin username (Default Username: "adminuser" and Default Password: "adminpassword")`)
+	flag.StringVar(&auser, "admin", "adminuser", `<user|npub> Default admin username or Nostr npub (Default Username: "adminuser")`)
 	flag.BoolVar(&pw, "passw", false, `<opt>  Set Default admin password from "EXAPASSWORD" environment variable`)
 	flag.BoolVar(&allowDefaultAdmin, "allowdefaultadmin", false, "<opt>  Explicitly allow creating the default admin user with password \"adminpassword\"")
 	flag.BoolVar(&psqlFlag, "psql", false, "<opt>  Generate Sample Postgresql Connection URL")
@@ -251,22 +253,35 @@ func Initialize() {
 
 	_, err = os.Stat(filepath.Join(Dirconfig.DataDir, ".adminadded"))
 	if errors.Is(err, os.ErrNotExist) {
+		adminUsername := auser
 		var adminPassword string
-		if pw {
+		if isNostrAdminIdentity(auser) {
+			pubkey, decodeErr := decodeNostrPubKey(auser)
+			if decodeErr != nil {
+				Err.Fatalln("Invalid Nostr admin public key:", decodeErr)
+			}
+			adminUsername = pubkey
+			random := make([]byte, 32)
+			if _, err := rand.Read(random); err != nil {
+				Err.Fatalln("Unable to generate Nostr admin credential:", err)
+			}
+			adminPassword = hex.EncodeToString(random)
+			Info.Println(`Adding Admin user with Nostr pubkey "` + adminUsername + `"`)
+		} else if pw {
 			adminPassword = os.Getenv("EXAPASSWORD")
 			_ = os.Unsetenv("EXAPASSWORD")
 			if len(adminPassword) <= 5 {
 				Err.Fatalln("EXAPASSWORD must be more than 5 characters")
 			}
-			Info.Println(`Adding Admin user with username "` + auser + `" using EXAPASSWORD`)
+			Info.Println(`Adding Admin user with username "` + adminUsername + `" using EXAPASSWORD`)
 		} else {
 			if !allowDefaultAdmin {
 				Err.Fatalln("Refusing to create admin with default password; set EXAPASSWORD and pass -passw, or explicitly pass -allowdefaultadmin")
 			}
 			adminPassword = "adminpassword"
-			Info.Println(`Adding Admin user with username "` + auser + `" using the explicitly allowed default password`)
+			Info.Println(`Adding Admin user with username "` + adminUsername + `" using the explicitly allowed default password`)
 		}
-		er := Engine.UDb.Add(auser, adminPassword, 1)
+		er := Engine.UDb.Add(adminUsername, adminPassword, 1)
 		if er != nil {
 			Err.Fatalln("Unable to add admin user to adminless exatorrent instance :", er)
 		}
