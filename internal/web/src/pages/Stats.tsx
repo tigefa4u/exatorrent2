@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import type { ReactNode } from 'react';
+import HubRoundedIcon from '@mui/icons-material/HubRounded';
+import MemoryRoundedIcon from '@mui/icons-material/MemoryRounded';
+import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
+import SpeedRoundedIcon from '@mui/icons-material/SpeedRounded';
+import StorageRoundedIcon from '@mui/icons-material/StorageRounded';
+import { Box, Button, Card, CardContent, CircularProgress, Stack, Typography } from '@mui/material';
 import DefinitionTable from '../components/DefinitionTable';
 import Page from '../components/Page';
 import Section from '../components/Section';
@@ -15,7 +21,147 @@ import {
   torcstatus
 } from '../partials/core';
 import slocation from '../slocation';
+import { useAnimatedNumber } from '../useAnimatedNumber';
 import { useStore } from '../useStore';
+
+type MetricColor = 'primary' | 'warning' | 'error';
+
+const statCardSx = {
+  height: '100%',
+  transition: 'transform 180ms ease, border-color 180ms ease',
+  '&:hover': {
+    transform: 'translateY(-2px)',
+    borderColor: 'primary.main'
+  },
+  '@media (prefers-reduced-motion: reduce)': {
+    transition: 'none',
+    '&:hover': {
+      transform: 'none'
+    }
+  }
+} as const;
+
+function clampPercent(value: number | null | undefined): number {
+  return Math.min(100, Math.max(0, safeNumber(value)));
+}
+
+function metricColor(value: number): MetricColor {
+  if (value >= 90) return 'error';
+  if (value >= 75) return 'warning';
+  return 'primary';
+}
+
+function RingStat({
+  icon,
+  label,
+  value,
+  caption
+}: {
+  icon: ReactNode;
+  label: string;
+  value: number;
+  caption: string;
+}) {
+  const animated = useAnimatedNumber(value);
+  const color = metricColor(animated);
+
+  return (
+    <Card variant="outlined" sx={statCardSx}>
+      <CardContent>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+          <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+            {label}
+          </Typography>
+          <Box sx={{ color: `${color}.main`, display: 'inline-flex' }}>{icon}</Box>
+        </Stack>
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mt: 1.5 }}>
+          <Box sx={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
+            <CircularProgress
+              variant="determinate"
+              value={animated}
+              size={86}
+              thickness={5.5}
+              color={color}
+              enableTrackSlot
+              aria-label={label}
+              sx={{ '& .MuiCircularProgress-track': { opacity: 0.5 } }}
+            />
+            <Box
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+              <Typography
+                variant="body1"
+                component="p"
+                sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                {formatNumber(animated, 1)}%
+              </Typography>
+            </Box>
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
+            {caption}
+          </Typography>
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
+function RuntimeStat({
+  goroutines,
+  goMem,
+  goMemSys
+}: {
+  goroutines: number;
+  goMem: number;
+  goMemSys: number;
+}) {
+  const { t } = useTranslation();
+  const animated = useAnimatedNumber(goroutines);
+
+  return (
+    <Card variant="outlined" sx={statCardSx}>
+      <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+          <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+            {t('Goroutines')}
+          </Typography>
+          <Box sx={{ color: 'primary.main', display: 'inline-flex' }}>
+            <HubRoundedIcon fontSize="small" />
+          </Box>
+        </Stack>
+        <Typography
+          variant="h4"
+          component="p"
+          sx={{ fontWeight: 700, mt: 1.5, fontVariantNumeric: 'tabular-nums' }}>
+          {formatNumber(animated)}
+        </Typography>
+        <Stack direction="row" spacing={2} sx={{ mt: 'auto', pt: 1.5, flexWrap: 'wrap', rowGap: 1 }}>
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              {t('Go Mem')}
+            </Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {fileSize(goMem)}
+            </Typography>
+          </Box>
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              {t('Go Mem(sys)')}
+            </Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {fileSize(goMemSys)}
+            </Typography>
+          </Box>
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Stats() {
   const { t } = useTranslation();
@@ -45,8 +191,59 @@ export default function Stats() {
       ? clientStatus
       : (JSON.stringify(clientStatus, null, 2) ?? '');
 
+  const cpuPercent = clampPercent(stats.cpucycles);
+  const memoryPercent = clampPercent(stats.mempercent);
+  const diskPercent = clampPercent(stats.diskpercent);
+
+  const refreshStats = () => {
+    Send({ command: 'machstats', aop: 1 });
+    Send({ command: 'torcstatus', aop: 1 });
+  };
+
   return (
-    <Page title={t('Stats')}>
+    <Page
+      title={t('Stats')}
+      description={t('Live resource usage and client status.')}
+      actions={
+        <Button variant="outlined" startIcon={<RefreshRoundedIcon />} onClick={refreshStats}>
+          {t('Refresh')}
+        </Button>
+      }>
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: {
+            xs: '1fr',
+            sm: 'repeat(2, minmax(0, 1fr))',
+            lg: 'repeat(4, minmax(0, 1fr))'
+          }
+        }}>
+        <RingStat
+          icon={<SpeedRoundedIcon fontSize="small" />}
+          label={t('Server CPU')}
+          value={cpuPercent}
+          caption={t('Current CPU load')}
+        />
+        <RingStat
+          icon={<MemoryRoundedIcon fontSize="small" />}
+          label={t('Server memory')}
+          value={memoryPercent}
+          caption={t('Current memory usage')}
+        />
+        <RingStat
+          icon={<StorageRoundedIcon fontSize="small" />}
+          label={t('Disk used')}
+          value={diskPercent}
+          caption={t('Free: {{size}}', { size: fileSize(stats.diskfree) })}
+        />
+        <RuntimeStat
+          goroutines={safeNumber(stats.goroutines)}
+          goMem={stats.gomem}
+          goMemSys={stats.gomemsys}
+        />
+      </Box>
+
       <Section
         title={t('Device Info')}
         expanded={infoOpen}

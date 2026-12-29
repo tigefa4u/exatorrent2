@@ -50,7 +50,7 @@ function MetricCard({ icon, label, value, caption, progress, loading }: MetricCa
               {caption}
             </Typography>
           ) : null}
-          {progress !== undefined ? <LinearProgress variant="determinate" value={Math.min(100, Math.max(0, progress))} /> : null}
+          {progress !== undefined ? <LinearProgress variant="determinate" value={Math.min(100, Math.max(0, progress))} aria-label={label} /> : null}
         </Stack>
       </CardContent>
     </Card>
@@ -420,7 +420,7 @@ export default function Dashboard() {
                         {torrent.remote ? <Chip size="small" variant="outlined" color="info" label={t('S3 remote')} /> : null}
                         <Chip size="small" label={torrentStateLabel(torrent.state, torrent.seeding, t)} color={torrentStateColor(torrent.state)} />
                       </Stack>
-                      <LinearProgress variant="determinate" value={percent} />
+                      <LinearProgress variant="determinate" value={percent} aria-label={t('Torrent progress')} />
                       <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between' }}>
                         <Typography variant="caption" color="text.secondary">
                           {fileSize(torrent.bytescompleted)} / {fileSize(torrent.length)}
