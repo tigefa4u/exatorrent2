@@ -78,24 +78,24 @@ export const inputsCustomizations: Components<Theme> = {
                 boxShadow: 'none'
               },
               ...theme.applyStyles('dark', {
-                color: 'black',
-                backgroundColor: gray[50],
-                backgroundImage: `linear-gradient(to bottom, ${gray[100]}, ${gray[50]})`,
-                boxShadow: 'inset 0 -1px 0  hsl(220, 30%, 80%)',
-                border: `1px solid ${gray[50]}`,
+                color: 'white',
+                backgroundColor: brand[400],
+                backgroundImage: `linear-gradient(to bottom, ${brand[400]}, ${brand[500]})`,
+                boxShadow: `inset 0 -1px 0 ${brand[700]}`,
+                border: `1px solid ${brand[500]}`,
                 '&:hover': {
                   backgroundImage: 'none',
-                  backgroundColor: gray[300],
+                  backgroundColor: brand[500],
                   boxShadow: 'none'
                 },
                 '&:active': {
-                  backgroundColor: gray[400]
+                  backgroundColor: brand[700]
                 },
                 '&.Mui-disabled': {
-                  color: alpha(gray[900], 0.55),
-                  backgroundColor: gray[300],
+                  color: alpha(gray[50], 0.65),
+                  backgroundColor: alpha(brand[400], 0.35),
                   backgroundImage: 'none',
-                  borderColor: gray[400],
+                  borderColor: alpha(brand[400], 0.35),
                   boxShadow: 'none'
                 }
               })
