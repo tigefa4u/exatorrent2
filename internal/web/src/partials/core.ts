@@ -230,14 +230,79 @@ export const torctime: Writable<{ addedat: string; startedat: string }> = writab
 
 export const diskstats: Writable<DiskStats> = writable({} as DiskStats);
 export const nostrProfile: Writable<NostrProfile | null> = writable(null);
+const NOSTR_SECRET_KEY_STORAGE = 'exanostrsecretkey';
 let nostrSecretKey: Uint8Array | null = null;
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function discardStoredNostrSecretKey() {
+  try {
+    sessionStorage.removeItem(NOSTR_SECRET_KEY_STORAGE);
+  } catch (err) {
+    console.warn('Could not clear the Nostr secret key', err);
+  }
+}
 
 function clearNostrSecretKey() {
   if (nostrSecretKey) {
     nostrSecretKey.fill(0);
     nostrSecretKey = null;
   }
+  discardStoredNostrSecretKey();
 }
+
+function setNostrSecretKey(secretKey: Uint8Array) {
+  clearNostrSecretKey();
+  nostrSecretKey = secretKey;
+  try {
+    sessionStorage.setItem(NOSTR_SECRET_KEY_STORAGE, bytesToHex(secretKey));
+  } catch (err) {
+    console.warn('Could not persist the Nostr secret key for this session', err);
+  }
+}
+
+function restoreNostrSecretKey() {
+  const username = readStoredPreference('exausername') ?? '';
+  if (!/^[0-9a-f]{64}$/i.test(username)) {
+    discardStoredNostrSecretKey();
+    return;
+  }
+  let stored: string | null = null;
+  try {
+    stored = sessionStorage.getItem(NOSTR_SECRET_KEY_STORAGE);
+  } catch (err) {
+    console.warn('Could not read the stored Nostr secret key', err);
+    return;
+  }
+  if (!stored || !/^[0-9a-f]{64}$/i.test(stored)) {
+    discardStoredNostrSecretKey();
+    return;
+  }
+  try {
+    const secretKey = hexToBytes(stored);
+    if (getPublicKey(secretKey).toLowerCase() !== username.toLowerCase()) {
+      secretKey.fill(0);
+      discardStoredNostrSecretKey();
+      return;
+    }
+    nostrSecretKey = secretKey;
+  } catch (err) {
+    console.warn('Could not restore the stored Nostr secret key', err);
+    discardStoredNostrSecretKey();
+  }
+}
+
+restoreNostrSecretKey();
 
 export const nooftrackersintrackerdb: Writable<number> = writable(0);
 
@@ -767,7 +832,7 @@ export let SignInWithNsec = async (nsec: string) => {
     throw err;
   }
   clearNostrSecretKey();
-  nostrSecretKey = secretKey;
+  setNostrSecretKey(secretKey);
 };
 
 export interface NostrEventTemplate {
