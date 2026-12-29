@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import ReplyRoundedIcon from '@mui/icons-material/ReplyRounded';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import { Alert, Avatar, Box, Button, Card, CardContent, CircularProgress, Stack, Typography } from '@mui/material';
+import CurrencyRates, { hasIdrMarker } from '../components/CurrencyRates';
 import MarkdownContent from '../components/Markdown';
 import MarkdownEditor from '../components/MarkdownEditor';
 import Page from '../components/Page';
@@ -287,6 +288,7 @@ export default function Timeline() {
               </Box>
             </Stack>
             <MarkdownContent content={note.content} />
+            {hasIdrMarker(note.content) ? <CurrencyRates /> : null}
             {isNostrUser ? (
               <Stack direction="row" spacing={1}>
                 <Button
