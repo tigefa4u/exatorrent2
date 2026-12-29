@@ -1,5 +1,24 @@
+import type * as React from 'react';
 import type { PaletteMode, Shadows } from '@mui/material/styles';
 import { createTheme, alpha } from '@mui/material/styles';
+
+export const MONO_FONT_FAMILY =
+  'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
+
+declare module '@mui/material/styles' {
+  interface TypographyVariants {
+    mono: React.CSSProperties;
+  }
+  interface TypographyVariantsOptions {
+    mono?: React.CSSProperties;
+  }
+}
+
+declare module '@mui/material/Typography' {
+  interface TypographyPropsVariantOverrides {
+    mono: true;
+  }
+}
 
 declare module '@mui/material/Paper' {
   interface PaperPropsVariantOverrides {
@@ -389,11 +408,19 @@ export const typography = {
     fontSize: defaultTheme.typography.pxToRem(12),
     fontWeight: 400,
   },
+  mono: {
+    fontFamily: MONO_FONT_FAMILY,
+    fontSize: defaultTheme.typography.pxToRem(13),
+    fontWeight: 400,
+    lineHeight: 1.6,
+  },
 };
 
 export const shape = {
   borderRadius: 8,
 };
+
+export const tableRowHeight = 44;
 
 // @ts-ignore
 const defaultShadows: Shadows = [

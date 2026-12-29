@@ -1,9 +1,15 @@
 package core
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/anacrolix/torrent/bencode"
+	"github.com/anacrolix/torrent/metainfo"
 )
 
 func TestConfigIntervalClampingAndValidation(t *testing.T) {
@@ -47,6 +53,40 @@ func TestSpecfromURLStatusError(t *testing.T) {
 	defer srv.Close()
 	if _, err := SpecfromURL(srv.URL); err == nil {
 		t.Fatal("SpecfromURL accepted non-2xx response")
+	}
+}
+
+func TestSpecfromURLValidTorrent(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "hello.txt")
+	if err := os.WriteFile(file, []byte("hello"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	info := &metainfo.Info{PieceLength: 16384}
+	if err := info.BuildFromFilePath(file); err != nil {
+		t.Fatal(err)
+	}
+	infoBytes, err := bencode.Marshal(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mi := &metainfo.MetaInfo{InfoBytes: infoBytes}
+	var buf bytes.Buffer
+	if err := mi.Write(&buf); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(buf.Bytes())
+	}))
+	defer srv.Close()
+
+	spec, err := SpecfromURL(srv.URL + "/hello.torrent")
+	if err != nil {
+		t.Fatalf("SpecfromURL returned error: %v", err)
+	}
+	if spec.InfoHash != mi.HashInfoBytes() {
+		t.Fatalf("infohash = %s, want %s", spec.InfoHash, mi.HashInfoBytes())
 	}
 }
 

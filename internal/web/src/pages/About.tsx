@@ -28,10 +28,10 @@ export default function About() {
               {t('exatorrent is torrent client')}
             </Typography>
             <Stack spacing={0.5} sx={{ alignItems: 'center' }}>
-              <Typography variant="body1" sx={{ fontFamily: 'monospace' }}>
+              <Typography variant="mono">
                 {t('License: GPLv3')}
               </Typography>
-              <Typography variant="body1" sx={{ fontFamily: 'monospace' }}>
+              <Typography variant="mono">
                 {t('Version: {{version}}', { version })}
               </Typography>
             </Stack>

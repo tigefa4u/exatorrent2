@@ -41,6 +41,10 @@ export default function Section({
   const contentId = useId();
   const [innerExpanded, setInnerExpanded] = useState(defaultExpanded);
   const isExpanded = expanded ?? innerExpanded;
+  const refreshAriaLabel = refreshLabel ?? t('Refresh {{title}}', { title });
+  const toggleLabel = isExpanded
+    ? t('Collapse {{title}}', { title })
+    : t('Expand {{title}}', { title });
 
   const toggle = () => {
     const next = !isExpanded;
@@ -56,12 +60,8 @@ export default function Section({
           {title}
         </Typography>
         {onRefresh ? (
-          <Tooltip title={refreshLabel ?? t('Refresh {{title}}', { title })}>
-            <IconButton
-              size="small"
-              onClick={onRefresh}
-              aria-label={refreshLabel ?? t('Refresh {{title}}', { title })}
-            >
+          <Tooltip title={refreshAriaLabel}>
+            <IconButton size="small" onClick={onRefresh} aria-label={refreshAriaLabel}>
               <RefreshRoundedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
@@ -72,12 +72,13 @@ export default function Section({
           onClick={toggle}
           aria-expanded={isExpanded}
           aria-controls={contentId}
-          aria-label={
-            isExpanded ? t('Collapse {{title}}', { title }) : t('Expand {{title}}', { title })
-          }
+          aria-label={toggleLabel}
         >
           <ExpandMoreRoundedIcon
-            sx={{ transition: 'transform 150ms', transform: isExpanded ? 'rotate(180deg)' : 'none' }}
+            sx={{
+              transition: 'transform 150ms',
+              transform: isExpanded ? 'rotate(180deg)' : 'none'
+            }}
           />
         </IconButton>
       </Stack>

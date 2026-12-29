@@ -3,15 +3,16 @@ import InfoRoundedIcon from '@mui/icons-material/InfoRounded';
 import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
 import VpnKeyRoundedIcon from '@mui/icons-material/VpnKeyRounded';
-import { Button, Card, CardContent, Chip, CircularProgress, Divider, FormControlLabel, IconButton, InputAdornment, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Box, Button, Card, CardContent, Chip, CircularProgress, Divider, FormControlLabel, IconButton, InputAdornment, LinearProgress, Stack, Switch, TextField, Typography } from '@mui/material';
 import ConfirmDialog from '../components/ConfirmDialog';
 import EngineSettingsForm from '../components/EngineSettingsForm';
 import Page from '../components/Page';
 import S3SettingsForm from '../components/S3SettingsForm';
 import Section from '../components/Section';
 import { formatNumber, translateServerMessage, useTranslation } from '../i18n';
-import { adminmode, diskstats, dontstart, fileSize, isAdmin, nooftrackersintrackerdb, pushToast, RequestAndWait, safeNumber, Send, setDontStartPreference, SignOut } from '../partials/core';
+import { adminmode, diskstats, dontstart, fileSize, isAdmin, nooftrackersintrackerdb, pushToast, RequestAndWait, safeNumber, Send, setDontStartPreference, SignOut, type DiskStats } from '../partials/core';
 import slocation from '../slocation';
+import { useAnimatedNumber } from '../useAnimatedNumber';
 import { useStore } from '../useStore';
 
 function storedUsername(): string {
@@ -23,6 +24,53 @@ function storedUsername(): string {
   } catch {
     return '';
   }
+}
+
+function DiskUsageMeter({ disk }: { disk: DiskStats }) {
+  const { t } = useTranslation();
+  const usedPercent = Math.min(100, Math.max(0, safeNumber(disk.usedPercent)));
+  const animatedPercent = useAnimatedNumber(usedPercent);
+  const color = usedPercent >= 90 ? 'error' : usedPercent >= 75 ? 'warning' : 'primary';
+
+  return (
+    <Stack spacing={2}>
+      <Box>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'baseline', justifyContent: 'space-between', mb: 0.75 }}
+        >
+          <Typography variant="body2" color="text.secondary">
+            {t('Disk used')}
+          </Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {formatNumber(animatedPercent, 1)} %
+          </Typography>
+        </Stack>
+        <LinearProgress
+          variant="determinate"
+          value={animatedPercent}
+          color={color}
+          aria-label={t('Disk Usage')}
+          sx={{ height: 10, borderRadius: 999 }}
+        />
+      </Box>
+      <Stack spacing={0.75}>
+        <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
+          {t('Total: {{size}}', { size: fileSize(disk.total) })}
+        </Typography>
+        <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
+          {t('Free: {{size}}', { size: fileSize(disk.free) })}
+        </Typography>
+        <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
+          {t('Used: {{size}} ({{percent}} %)', {
+            size: fileSize(disk.used),
+            percent: formatNumber(animatedPercent, 1)
+          })}
+        </Typography>
+      </Stack>
+    </Stack>
+  );
 }
 
 export default function Settings() {
@@ -41,6 +89,7 @@ export default function Settings() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [diskOpen, setDiskOpen] = useState(false);
+  const [diskAnimation, setDiskAnimation] = useState(0);
   const [miscOpen, setMiscOpen] = useState(false);
   const [engOpen, setEngOpen] = useState(false);
   const [s3Open, setS3Open] = useState(false);
@@ -206,6 +255,7 @@ export default function Settings() {
         onExpandedChange={(expanded) => {
           setDiskOpen(expanded);
           if (expanded) {
+            setDiskAnimation((value) => value + 1);
             Send({ command: 'diskusage' });
           }
         }}
@@ -217,20 +267,7 @@ export default function Settings() {
             : undefined
         }
         refreshLabel={t('Refresh disk usage')}>
-        <Stack spacing={1}>
-          <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
-            {t('Total: {{size}}', { size: fileSize(disk.total) })}
-          </Typography>
-          <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
-            {t('Free: {{size}}', { size: fileSize(disk.free) })}
-          </Typography>
-          <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
-            {t('Used: {{size}} ({{percent}} %)', {
-              size: fileSize(disk.used),
-              percent: formatNumber(safeNumber(disk.usedPercent))
-            })}
-          </Typography>
-        </Stack>
+        <DiskUsageMeter key={diskAnimation} disk={disk} />
       </Section>
 
       {admin ? (

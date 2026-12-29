@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AppTheme from '../theme/AppTheme';
 import Dashboard from './Dashboard';
 
-const { sendMock, pushToastMock } = vi.hoisted(() => ({
+const { sendMock, pushToastMock, requestAndWaitMock } = vi.hoisted(() => ({
   sendMock: vi.fn(),
-  pushToastMock: vi.fn()
+  pushToastMock: vi.fn(),
+  requestAndWaitMock: vi.fn()
 }));
 
 vi.mock('../partials/core', async (importOriginal) => {
@@ -13,7 +14,8 @@ vi.mock('../partials/core', async (importOriginal) => {
   return {
     ...actual,
     Send: sendMock,
-    pushToast: pushToastMock
+    pushToast: pushToastMock,
+    RequestAndWait: requestAndWaitMock
   };
 });
 
@@ -32,6 +34,8 @@ describe('Dashboard S3 remote add flow', () => {
   beforeEach(() => {
     sendMock.mockReset();
     pushToastMock.mockReset();
+    requestAndWaitMock.mockReset();
+    requestAndWaitMock.mockResolvedValue({ type: 'resp', state: 'success', message: 'torrent added from URL' });
     isAdmin.set(false);
     adminmode.set(false);
     dontstart.set('false');
@@ -46,7 +50,7 @@ describe('Dashboard S3 remote add flow', () => {
     renderDashboard();
 
     const remoteSwitch = (await screen.findByRole('switch', { name: 'Store pieces in S3 (remote)' })) as HTMLInputElement;
-    fireEvent.change(screen.getByLabelText('Magnet link or infohash'), {
+    fireEvent.change(screen.getByLabelText('Magnet link, infohash, or .torrent URL'), {
       target: { value: 'magnet:?xt=urn:btih:abcdef' }
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add torrent' }));
@@ -62,7 +66,7 @@ describe('Dashboard S3 remote add flow', () => {
     });
     expect(sendMock.mock.calls.some(([payload]) => payload?.command === 'addmagnet' && !('data3' in payload))).toBe(true);
 
-    fireEvent.change(screen.getByLabelText('Magnet link or infohash'), {
+    fireEvent.change(screen.getByLabelText('Magnet link, infohash, or .torrent URL'), {
       target: { value: 'magnet:?xt=urn:btih:abcdef' }
     });
     fireEvent.click(remoteSwitch);
@@ -85,7 +89,47 @@ describe('Dashboard S3 remote add flow', () => {
     s3status.set({ ready: false, remote_torrents: 0 });
     renderDashboard();
 
-    expect(await screen.findByLabelText('Magnet link or infohash')).toBeTruthy();
+    expect(await screen.findByLabelText('Magnet link, infohash, or .torrent URL')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Store pieces in S3 (remote)' })).toBeNull();
+  });
+
+  it('adds a torrent from an HTTP(S) URL via addtorrenturl', async () => {
+    renderDashboard();
+    fireEvent.change(await screen.findByLabelText('Magnet link, infohash, or .torrent URL'), {
+      target: { value: 'https://webtorrent.io/torrents/big-buck-bunny.torrent' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add torrent' }));
+
+    await waitFor(() => {
+      expect(requestAndWaitMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command: 'addtorrenturl',
+          data1: 'https://webtorrent.io/torrents/big-buck-bunny.torrent',
+          data2: 'false'
+        }),
+        expect.any(Function),
+        40000
+      );
+    });
+    await waitFor(() => {
+      expect(
+        (screen.getByLabelText('Magnet link, infohash, or .torrent URL') as HTMLInputElement).value
+      ).toBe('');
+    });
+  });
+
+  it('shows an error when a torrent URL cannot be fetched', async () => {
+    requestAndWaitMock.mockResolvedValue({
+      type: 'resp',
+      state: 'error',
+      message: 'unable to add torrent from URL'
+    });
+    renderDashboard();
+    fireEvent.change(await screen.findByLabelText('Magnet link, infohash, or .torrent URL'), {
+      target: { value: 'https://example.com/not-a-torrent' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add torrent' }));
+
+    expect(await screen.findByText('Could not fetch the torrent URL.')).toBeTruthy();
   });
 });

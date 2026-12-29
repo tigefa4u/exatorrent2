@@ -140,7 +140,12 @@ export default function File() {
                   component="video"
                   controls
                   src={fileUrl}
-                  sx={{ width: '100%', maxHeight: '70vh', borderRadius: 2, bgcolor: 'black' }}
+                  sx={{
+                    width: '100%',
+                    maxHeight: '70vh',
+                    borderRadius: 2,
+                    bgcolor: 'common.black'
+                  }}
                 />
               ) : (
                 <Box component="audio" controls src={fileUrl} sx={{ width: '100%' }} />
@@ -215,7 +220,10 @@ export default function File() {
             slotProps={{
               input: {
                 readOnly: true,
-                sx: { fontFamily: 'monospace', fontSize: 13 }
+                sx: {
+                  fontFamily: (theme) => theme.typography.mono.fontFamily,
+                  fontSize: (theme) => theme.typography.mono.fontSize
+                }
               }
             }}
           />

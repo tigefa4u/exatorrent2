@@ -55,9 +55,10 @@ func notifyTarget(user string, notify []string) string {
 
 // AddfromSpec Adds Torrent by Torrent Spec. When remote is true the torrent's
 // pieces are stored in S3 through the per-torrent storage router.
-func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb bool, remote bool) {
+// It reports whether the torrent is present in the client afterwards.
+func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb bool, remote bool) bool {
 	if spec == nil {
-		return
+		return false
 	}
 
 	if Engine.Econfig.GetDTU() {
@@ -79,21 +80,21 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 		if remote {
 			if modeHash == (metainfo.Hash{}) {
 				MainHub.SendMsgU(User, "nfn", modeHash.HexString(), "error", "Remote S3 mode requires a known infohash")
-				return
+				return false
 			}
 			if !Engine.S3.Ready() {
 				MainHub.SendMsgU(User, "nfn", modeHash.HexString(), "error", "S3 remote storage is not configured or disabled")
-				return
+				return false
 			}
 			if !Engine.S3.IsRemote(modeHash) {
 				if _, exists := Engine.Torc.Torrent(modeHash); exists {
 					MainHub.SendMsgU(User, "nfn", modeHash.HexString(), "error", "Torrent already exists with local storage")
-					return
+					return false
 				}
 				if err := Engine.S3.markRemote(modeHash); err != nil {
 					Warn.Println("Error marking torrent as remote:", err)
 					MainHub.SendMsgU(User, "nfn", modeHash.HexString(), "error", "Unable to save S3 remote torrent mode")
-					return
+					return false
 				}
 				markedRemote = true
 			}
@@ -109,7 +110,7 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 				ih = trnt.InfoHash()
 			}
 			MainHub.SendMsgU(User, "nfn", ih.HexString(), "error", "Error adding Torrent Spec")
-			return
+			return false
 		}
 
 		if !new {
@@ -121,7 +122,7 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 			if User != "" {
 				_ = Engine.TUDb.Add(User, trnt.InfoHash())
 			}
-			return
+			return true
 		}
 		if Engine.Econfig.GetLBD() {
 			_ = Engine.LsDb.Lock(spec.InfoHash)
@@ -129,7 +130,7 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 		}
 	} else {
 		Err.Println("Torrent Client is nil")
-		return
+		return false
 	}
 
 	if User != "" {
@@ -227,10 +228,12 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 		cancelled.Set(true)
 		Warn.Println("Torrent Client Closed! So,Torrent Not Started")
 		MainHub.SendMsgU(User, "nfn", ih.HexString(), "error", "Torrent Client Closed! So,Torrent Not Added")
+		return false
 	case <-trnt.Closed():
 		cancelled.Set(true)
 		Warn.Println("Torrent Task that was being added was Deleted !")
 		MainHub.SendMsgU(User, "nfn", ih.HexString(), "warning", "Torrent Task		cancelled = true that was being added was Deleted !")
+		return false
 	case <-trnt.GotInfo():
 		Info.Println("Torrent ", ih, " is Loaded")
 		MainHub.SendMsgU(User, "nfn", ih.HexString(), "info", "Torrent is Loaded")
@@ -240,6 +243,7 @@ func AddfromSpec(User string, spec *torrent.TorrentSpec, dontstart bool, nofsdb 
 		if !Engine.Econfig.GetDLC() {
 			AddMetaCache(ih, trnt.Metainfo())
 		}
+		return true
 	}
 }
 

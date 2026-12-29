@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { Theme, Components } from '@mui/material/styles';
 import { alpha } from '@mui/material/styles';
 import type { SvgIconProps } from '@mui/material/SvgIcon';
+import { appBarClasses } from '@mui/material/AppBar';
 import { buttonBaseClasses } from '@mui/material/ButtonBase';
 import { dividerClasses } from '@mui/material/Divider';
 import { menuItemClasses } from '@mui/material/MenuItem';
@@ -12,6 +13,53 @@ import { gray, brand } from '../themePrimitives';
 
 /* eslint-disable import/prefer-default-export */
 export const navigationCustomizations: Components<Theme> = {
+  MuiAppBar: {
+    defaultProps: {
+      color: 'transparent',
+      elevation: 0,
+    },
+    styleOverrides: {
+      root: ({ theme }) => ({
+        [`&.${appBarClasses.colorTransparent}`]: {
+          // alpha() needs a concrete color, so use theme.palette here
+          // instead of the CSS variable exposed by theme.vars.
+          backgroundColor: alpha(theme.palette.background.default, 0.8),
+          backdropFilter: 'blur(8px)',
+          borderBottom: `1px solid ${(theme.vars || theme).palette.divider}`,
+          color: (theme.vars || theme).palette.text.primary,
+        },
+      }),
+    },
+  },
+  MuiToolbar: {
+    styleOverrides: {
+      root: {
+        minHeight: 56,
+        gap: 8,
+      },
+    },
+  },
+  MuiBreadcrumbs: {
+    styleOverrides: {
+      separator: ({ theme }) => ({
+        marginLeft: 4,
+        marginRight: 4,
+        color: (theme.vars || theme).palette.text.disabled,
+      }),
+    },
+  },
+  MuiListItemButton: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        borderRadius: (theme.vars || theme).shape.borderRadius,
+        [`&.${buttonBaseClasses.root}`]: {
+          transition: theme.transitions.create(['background-color', 'color'], {
+            duration: theme.transitions.duration.shortest,
+          }),
+        },
+      }),
+    },
+  },
   MuiMenuItem: {
     styleOverrides: {
       root: ({ theme }) => ({

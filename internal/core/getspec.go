@@ -3,9 +3,11 @@ package core
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -15,6 +17,13 @@ import (
 
 // SpecfromURL Returns Torrent Spec from HTTP URL
 func SpecfromURL(torrentURL string) (spec *torrent.TorrentSpec, reterr error) {
+	return specfromURL(httpClient, torrentURL, 20<<20)
+}
+
+// specfromURL fetches a torrent file using the provided client and rejects
+// responses larger than maxBytes. Errors are unwrapped from *url.Error so
+// callers can log them without leaking query tokens or URL credentials.
+func specfromURL(client *http.Client, torrentURL string, maxBytes int64) (spec *torrent.TorrentSpec, reterr error) {
 	// TorrentSpecFromMetaInfo may panic if the info is malformed
 	defer func() {
 		if r := recover(); r != nil {
@@ -22,12 +31,12 @@ func SpecfromURL(torrentURL string) (spec *torrent.TorrentSpec, reterr error) {
 		}
 	}()
 
-	Info.Println("Adding Torrent from Torrent URL ", torrentURL)
+	Info.Println("Adding Torrent from Torrent URL host", urlHostForLog(torrentURL))
 
 	torrentURL = strings.TrimSpace(torrentURL)
-	resp, err := httpClient.Get(torrentURL)
+	resp, err := client.Get(torrentURL)
 	if err != nil {
-		reterr = err
+		reterr = unwrapURLError(err)
 		return
 	}
 	defer resp.Body.Close()
@@ -36,14 +45,37 @@ func SpecfromURL(torrentURL string) (spec *torrent.TorrentSpec, reterr error) {
 		return
 	}
 
-	// Limit Response
-	lr := io.LimitReader(resp.Body, 20971520) // 20MB
-	info, reterr := metainfo.Load(lr)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		reterr = err
+		return
+	}
+	if int64(len(body)) > maxBytes {
+		reterr = fmt.Errorf("SpecfromURL: torrent file exceeds %d bytes", maxBytes)
+		return
+	}
+	info, reterr := metainfo.Load(bytes.NewReader(body))
 	if reterr != nil {
 		return
 	}
 	spec = torrent.TorrentSpecFromMetaInfo(info)
 	return
+}
+
+func unwrapURLError(err error) error {
+	var uerr *url.Error
+	if errors.As(err, &uerr) {
+		return uerr.Err
+	}
+	return err
+}
+
+func urlHostForLog(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return "<invalid>"
+	}
+	return u.Host
 }
 
 // SpecfromPath Returns Torrent Spec from File Path

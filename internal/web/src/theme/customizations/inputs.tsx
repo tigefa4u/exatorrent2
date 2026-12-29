@@ -442,4 +442,11 @@ export const inputsCustomizations: Components<Theme> = {
       }),
     },
   },
+  MuiFormControlLabel: {
+    styleOverrides: {
+      label: ({ theme }) => ({
+        fontSize: theme.typography.body2.fontSize,
+      }),
+    },
+  },
 };

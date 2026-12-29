@@ -4,6 +4,27 @@ import { gray } from '../themePrimitives';
 
 /* eslint-disable import/prefer-default-export */
 export const surfacesCustomizations: Components<Theme> = {
+  MuiContainer: {
+    styleOverrides: {
+      root: {
+        width: '100%',
+      },
+    },
+  },
+  MuiCollapse: {
+    styleOverrides: {
+      root: {
+        width: '100%',
+      },
+    },
+  },
+  MuiDivider: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        borderColor: (theme.vars || theme).palette.divider,
+      }),
+    },
+  },
   MuiAccordion: {
     defaultProps: {
       elevation: 0,
@@ -14,21 +35,11 @@ export const surfacesCustomizations: Components<Theme> = {
         padding: 4,
         overflow: 'clip',
         backgroundColor: (theme.vars || theme).palette.background.default,
+        borderRadius: (theme.vars || theme).shape.borderRadius,
         border: '1px solid',
         borderColor: (theme.vars || theme).palette.divider,
         ':before': {
           backgroundColor: 'transparent',
-        },
-        '&:not(:last-of-type)': {
-          borderBottom: 'none',
-        },
-        '&:first-of-type': {
-          borderTopLeftRadius: (theme.vars || theme).shape.borderRadius,
-          borderTopRightRadius: (theme.vars || theme).shape.borderRadius,
-        },
-        '&:last-of-type': {
-          borderBottomLeftRadius: (theme.vars || theme).shape.borderRadius,
-          borderBottomRightRadius: (theme.vars || theme).shape.borderRadius,
         },
       }),
     },

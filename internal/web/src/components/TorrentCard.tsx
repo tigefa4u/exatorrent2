@@ -205,7 +205,7 @@ export default function TorrentCard({ state = '', name, infohash = '', bytescomp
                 flexWrap: 'wrap',
                 rowGap: 0.5
               }}>
-              <Typography variant="caption" color="text.secondary" noWrap title={infohash} sx={{ fontFamily: 'monospace', flexGrow: 1, minWidth: 0 }}>
+              <Typography variant="caption" color="text.secondary" noWrap title={infohash} sx={{ fontFamily: (theme) => theme.typography.mono.fontFamily, flexGrow: 1, minWidth: 0 }}>
                 {infohash}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>

@@ -5,10 +5,121 @@ import { typographyClasses } from '@mui/material/Typography';
 import { buttonBaseClasses } from '@mui/material/ButtonBase';
 import { chipClasses } from '@mui/material/Chip';
 import { iconButtonClasses } from '@mui/material/IconButton';
-import { gray, red, green } from '../themePrimitives';
+import { avatarClasses } from '@mui/material/Avatar';
+import { tableCellClasses } from '@mui/material/TableCell';
+import { tableRowClasses } from '@mui/material/TableRow';
+import { gray, red, green, tableRowHeight } from '../themePrimitives';
 
 /* eslint-disable import/prefer-default-export */
 export const dataDisplayCustomizations: Components<Theme> = {
+  MuiTableContainer: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        borderRadius: (theme.vars || theme).shape.borderRadius,
+        border: `1px solid ${(theme.vars || theme).palette.divider}`,
+        backgroundColor: 'transparent',
+      }),
+    },
+  },
+  MuiTable: {
+    styleOverrides: {
+      root: {
+        borderCollapse: 'separate',
+        borderSpacing: 0,
+      },
+    },
+  },
+  MuiTableHead: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        [`& .${tableCellClasses.root}`]: {
+          backgroundColor: (theme.vars || theme).palette.action.hover,
+          color: (theme.vars || theme).palette.text.secondary,
+          fontSize: theme.typography.caption.fontSize,
+          fontWeight: 600,
+          letterSpacing: '0.04em',
+          textTransform: 'uppercase',
+          borderBottom: `1px solid ${(theme.vars || theme).palette.divider}`,
+        },
+        ...theme.applyStyles('dark', {
+          [`& .${tableCellClasses.root}`]: {
+            backgroundColor: alpha(gray[800], 0.6),
+          },
+        }),
+      }),
+    },
+  },
+  MuiTableCell: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        height: tableRowHeight,
+        padding: '6px 16px',
+        borderBottom: `1px solid ${(theme.vars || theme).palette.divider}`,
+      }),
+      sizeSmall: {
+        padding: '4px 12px',
+      },
+    },
+  },
+  MuiTableRow: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        '&:last-of-type .MuiTableCell-root': {
+          borderBottom: 'none',
+        },
+        [`&.${tableRowClasses.hover}:hover`]: {
+          backgroundColor: alpha(gray[100], 0.6),
+        },
+        ...theme.applyStyles('dark', {
+          [`&.${tableRowClasses.hover}:hover`]: {
+            backgroundColor: alpha(gray[700], 0.25),
+          },
+        }),
+      }),
+    },
+  },
+  MuiTableBody: {
+    styleOverrides: {
+      root: {
+        [`& .${tableRowClasses.root}:last-child .${tableCellClasses.root}`]: {
+          borderBottom: 'none',
+        },
+      },
+    },
+  },
+  MuiAvatar: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        fontSize: theme.typography.body2.fontSize,
+        fontWeight: 600,
+        [`&.${avatarClasses.colorDefault}`]: {
+          // alpha() needs a concrete color, so use theme.palette here
+          // instead of the CSS variable exposed by theme.vars.
+          backgroundColor: alpha(theme.palette.primary.main, 0.12),
+          color: (theme.vars || theme).palette.primary.main,
+        },
+      }),
+    },
+  },
+  MuiBadge: {
+    styleOverrides: {
+      badge: ({ theme }) => ({
+        fontSize: theme.typography.caption.fontSize,
+        fontWeight: 600,
+      }),
+    },
+  },
+  MuiCardActionArea: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        borderRadius: (theme.vars || theme).shape.borderRadius,
+        '&:focus-visible': {
+          outline: `3px solid ${alpha(theme.palette.primary.main, 0.5)}`,
+          outlineOffset: 2,
+        },
+      }),
+    },
+  },
   MuiList: {
     styleOverrides: {
       root: {

@@ -16,8 +16,9 @@ import PeopleRoundedIcon from '@mui/icons-material/PeopleRounded';
 import PersonRemoveRoundedIcon from '@mui/icons-material/PersonRemoveRounded';
 import PlayCircleOutlineRoundedIcon from '@mui/icons-material/PlayCircleOutlineRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
-import { Alert, Box, Button, ButtonBase, Card, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, Card, IconButton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
 import ConfirmDialog from '../components/ConfirmDialog';
+import DefinitionTable from '../components/DefinitionTable';
 import Page from '../components/Page';
 import ProgStat from '../components/ProgStat';
 import Section from '../components/Section';
@@ -94,6 +95,8 @@ export default function Torrent() {
   const [miscOpen, setMiscOpen] = useState(false);
   const [firstTimeTis, setFirstTimeTis] = useState(true);
   const [trackerError, setTrackerError] = useState('');
+  const [fsdirLoaded, setFsdirLoaded] = useState(false);
+  const fsdirRequests = useRef(0);
 
   const [abandoning, setAbandoning] = useState(false);
   const abandoningRef = useRef(false);
@@ -114,6 +117,8 @@ export default function Torrent() {
     setStatsOpen(false);
     setUsersOpen(false);
     setMiscOpen(false);
+    setFsdirLoaded(false);
+    fsdirRequests.current = 0;
     setFirstTimeTis(true);
     setTrackerError('');
     setAbandonConfirm(null);
@@ -124,6 +129,12 @@ export default function Torrent() {
       document.title = 'exatorrent';
     };
   }, [infohash]);
+
+  useEffect(() => {
+    if (fsdirRequests.current > 0) {
+      setFsdirLoaded(true);
+    }
+  }, [fsdir]);
 
   useEffect(() => {
     if (torrentInfo.name || torrentInfo.infohash) {
@@ -188,9 +199,15 @@ export default function Torrent() {
     Send({ command: 'gettorrentfiles', data1: infohash });
   };
 
-  const refreshFsDir = () => {
-    Send({ command: 'getfsdirinfo', data1: infohash });
+  const requestFsDir = (path?: string) => {
+    fsdirRequests.current += 1;
+    Send({
+      command: 'getfsdirinfo',
+      data1: infohash,
+      ...(path ? { data2: path } : {})
+    });
   };
+  const refreshFsDir = () => requestFsDir();
 
   const refreshStats = () => {
     Send({ command: 'gettorrentstats', data1: infohash });
@@ -492,170 +509,188 @@ export default function Torrent() {
 
           {showFileProgress ? (
             <Section title={t('File Progress')} icon={<InsertDriveFileRoundedIcon color="action" />} expanded={fileProgressOpen} onExpandedChange={handleFileProgressChange} onRefresh={fileProgressOpen ? refreshTorrentFiles : undefined}>
-              <Stack spacing={1}>
-                {files.map((file) => (
-                  <Box key={file.path} sx={{ bgcolor: 'action.hover', borderRadius: 1, px: 1.5, py: 1.5 }}>
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      sx={{
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap'
-                      }}>
-                      <ButtonBase
-                        onClick={() => openFile(file.path)}
-                        sx={{
-                          flexGrow: 1,
-                          minWidth: 0,
-                          borderRadius: 1,
-                          px: 0.5,
-                          py: 0.25,
-                          justifyContent: 'flex-start',
-                          textAlign: 'left',
-                          '&:hover': { bgcolor: 'action.selected' }
-                        }}>
-                        <Typography variant="body2" sx={{ fontWeight: 500, wordBreak: 'break-all' }}>
-                          {file.displaypath}
-                        </Typography>
-                      </ButtonBase>
-                      {file.priority === 1 ? (
-                        <Tooltip title={t('Stop this file')}>
-                          <IconButton size="small" aria-label={t('Stop file {{path}}', { path: file.displaypath })} onClick={() => toggleFile(file, 'stopfile')}>
-                            <PauseCircleOutlineRoundedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      ) : file.priority === 0 ? (
-                        <Tooltip title={t('Start this file')}>
-                          <IconButton size="small" aria-label={t('Start file {{path}}', { path: file.displaypath })} onClick={() => toggleFile(file, 'startfile')}>
-                            <PlayCircleOutlineRoundedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      ) : null}
-                    </Stack>
-                    <ProgStat bytescompleted={file.bytescompleted} length={file.length} offset={file.offset} />
-                  </Box>
-                ))}
-              </Stack>
+              <TableContainer>
+                <Table size="small" aria-label={t('File Progress')}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t('File')}</TableCell>
+                      <TableCell align="right">{t('Actions')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {files.map((file) => (
+                      <TableRow key={file.path} hover>
+                        <TableCell>
+                          <ButtonBase
+                            onClick={() => openFile(file.path)}
+                            sx={{
+                              maxWidth: '100%',
+                              borderRadius: 1,
+                              px: 0.5,
+                              py: 0.25,
+                              justifyContent: 'flex-start',
+                              textAlign: 'left',
+                              '&:hover': { bgcolor: 'action.hover' }
+                            }}>
+                            <Typography variant="body2" sx={{ fontWeight: 500, wordBreak: 'break-all', color: 'text.primary' }}>
+                              {file.displaypath}
+                            </Typography>
+                          </ButtonBase>
+                          <ProgStat bytescompleted={file.bytescompleted} length={file.length} offset={file.offset} />
+                        </TableCell>
+                        <TableCell align="right" sx={{ verticalAlign: 'top' }}>
+                          {file.priority === 1 ? (
+                            <Tooltip title={t('Stop this file')}>
+                              <IconButton size="small" aria-label={t('Stop file {{path}}', { path: file.displaypath })} onClick={() => toggleFile(file, 'stopfile')}>
+                                <PauseCircleOutlineRoundedIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          ) : file.priority === 0 ? (
+                            <Tooltip title={t('Start this file')}>
+                              <IconButton size="small" aria-label={t('Start file {{path}}', { path: file.displaypath })} onClick={() => toggleFile(file, 'startfile')}>
+                                <PlayCircleOutlineRoundedIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
             </Section>
           ) : null}
 
           <Section title={t('Browse Files')} icon={<FolderRoundedIcon color="action" />} expanded={browseFilesOpen} onExpandedChange={handleBrowseFilesChange} onRefresh={browseFilesOpen ? refreshFsDir : undefined}>
-            <Stack spacing={1}>
-              {fsdir.map((file) => (
-                <Box key={file.path} sx={{ bgcolor: 'action.hover', borderRadius: 1, px: 1.5, py: 1.5 }}>
-                  <ButtonBase
-                    onClick={() => {
-                      if (file.isdir) {
-                        Send({
-                          command: 'getfsdirinfo',
-                          data1: infohash,
-                          data2: file.path
-                        });
-                      } else {
-                        openFile(file.path);
-                      }
-                    }}
-                    sx={{
-                      width: '100%',
-                      borderRadius: 1,
-                      px: 0.5,
-                      py: 0.25,
-                      justifyContent: 'flex-start',
-                      textAlign: 'left',
-                      '&:hover': { bgcolor: 'action.selected' }
-                    }}>
-                    <Typography variant="body2" sx={{ fontWeight: 500, wordBreak: 'break-all' }}>
-                      {file.name}
-                    </Typography>
-                  </ButtonBase>
-                  <Stack
-                    direction="row"
-                    spacing={1}
-                    sx={{
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap'
-                    }}>
-                    <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
-                      {file.isdir ? t('Directory') : fileSize(file.size)}
-                    </Typography>
-                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                      {file.isdir ? (
-                        <>
-                          <Tooltip title={t('Download as zip')}>
-                            <IconButton component="a" href={apiFileUrl('torrent', infohash, file.path ?? '', { dl: 'zip' })} target="_blank" rel="noopener noreferrer" download size="small" aria-label={t('Download {{name}} as zip', { name: file.name })}>
-                              <FolderZipRoundedIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title={t('Download as tar')}>
-                            <IconButton component="a" href={apiFileUrl('torrent', infohash, file.path ?? '', { dl: 'tar' })} target="_blank" rel="noopener noreferrer" download size="small" aria-label={t('Download {{name}} as tar', { name: file.name })}>
-                              <ArchiveRoundedIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </>
-                      ) : null}
-                      {state === 'removed' && !remote ? (
-                        <Tooltip title={t('Delete file')}>
-                          <span>
-                            <IconButton size="small" color="error" aria-label={t('Delete {{path}}', { path: file.path })} disabled={deletingPath !== ''} onClick={() => setDeleteConfirmPath(file.path)}>
-                              <DeleteOutlineRoundedIcon fontSize="small" />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                      ) : null}
-                    </Stack>
-                  </Stack>
-                </Box>
-              ))}
-            </Stack>
+            {!fsdirLoaded ? (
+              <Typography variant="body2" color="text.secondary">
+                {t('Loading…')}
+              </Typography>
+            ) : fsdir.length === 0 ? (
+              <Typography variant="body2" color="text.secondary">
+                {t('No files.')}
+              </Typography>
+            ) : (
+              <TableContainer>
+                <Table size="small" aria-label={t('Browse Files')}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t('Name')}</TableCell>
+                      <TableCell align="right">{t('Size')}</TableCell>
+                      <TableCell align="right">{t('Actions')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {fsdir.map((file) => (
+                      <TableRow key={file.path} hover>
+                        <TableCell>
+                          <ButtonBase
+                            onClick={() => {
+                              if (file.isdir) {
+                                requestFsDir(file.path);
+                              } else {
+                                openFile(file.path);
+                              }
+                            }}
+                            sx={{
+                              maxWidth: '100%',
+                              gap: 1,
+                              borderRadius: 1,
+                              px: 0.5,
+                              py: 0.25,
+                              justifyContent: 'flex-start',
+                              textAlign: 'left',
+                              '&:hover': { bgcolor: 'action.hover' }
+                            }}>
+                            {file.isdir ? (
+                              <FolderRoundedIcon fontSize="small" color="action" />
+                            ) : (
+                              <InsertDriveFileRoundedIcon fontSize="small" color="action" />
+                            )}
+                            <Typography variant="body2" sx={{ fontWeight: 500, wordBreak: 'break-all', color: 'text.primary' }}>
+                              {file.name}
+                            </Typography>
+                          </ButtonBase>
+                        </TableCell>
+                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                          {file.isdir ? t('Directory') : fileSize(file.size)}
+                        </TableCell>
+                        <TableCell align="right">
+                          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                            {file.isdir ? (
+                              <>
+                                <Tooltip title={t('Download as zip')}>
+                                  <IconButton component="a" href={apiFileUrl('torrent', infohash, file.path ?? '', { dl: 'zip' })} target="_blank" rel="noopener noreferrer" download size="small" aria-label={t('Download {{name}} as zip', { name: file.name })}>
+                                    <FolderZipRoundedIcon fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+                                <Tooltip title={t('Download as tar')}>
+                                  <IconButton component="a" href={apiFileUrl('torrent', infohash, file.path ?? '', { dl: 'tar' })} target="_blank" rel="noopener noreferrer" download size="small" aria-label={t('Download {{name}} as tar', { name: file.name })}>
+                                    <ArchiveRoundedIcon fontSize="small" />
+                                  </IconButton>
+                                </Tooltip>
+                              </>
+                            ) : null}
+                            {state === 'removed' && !remote ? (
+                              <Tooltip title={t('Delete file')}>
+                                <Box component="span">
+                                  <IconButton size="small" color="error" aria-label={t('Delete {{path}}', { path: file.path })} disabled={deletingPath !== ''} onClick={() => setDeleteConfirmPath(file.path)}>
+                                    <DeleteOutlineRoundedIcon fontSize="small" />
+                                  </IconButton>
+                                </Box>
+                              </Tooltip>
+                            ) : null}
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
           </Section>
 
           {showStats ? (
             <Section title={t('Stats')} icon={<BarChartRoundedIcon color="action" />} expanded={statsOpen} onExpandedChange={handleStatsChange} onRefresh={statsOpen ? refreshStats : undefined}>
-              <Stack spacing={0.75}>
-                {statRows.map(([label, value]) => (
-                  <Stack
-                    key={label}
-                    direction="row"
-                    spacing={2}
-                    sx={{
-                      alignItems: 'flex-start',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap'
-                    }}>
-                    <Typography variant="body2" color="text.secondary">
-                      {label}
-                    </Typography>
-                    <Typography variant="body2" sx={{ wordBreak: 'break-all', textAlign: 'right' }}>
-                      {value}
-                    </Typography>
-                  </Stack>
-                ))}
-              </Stack>
+              <DefinitionTable
+                caption={t('Torrent statistics')}
+                rows={statRows.map(([label, value]) => ({ label, value }))}
+              />
             </Section>
           ) : null}
 
           {admin ? (
             <Section title={t('Users who Own this Torrent')} icon={<PeopleRoundedIcon color="action" />} expanded={usersOpen} onExpandedChange={handleUsersChange} onRefresh={usersOpen ? refreshUsers : undefined}>
-              <Stack spacing={1}>
-                {users.map((eachuser) => (
-                  <Box key={eachuser} sx={{ bgcolor: 'action.hover', borderRadius: 1, px: 1.5, py: 1 }}>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 500, wordBreak: 'break-all', flexGrow: 1 }}>
-                        {eachuser}
-                      </Typography>
-                      <Tooltip title={t('Remove user access')}>
-                        <span>
-                          <IconButton size="small" aria-label={t('Remove user access')} disabled={abandoning} onClick={() => setAbandonConfirm({ mode: 'admin', targetUser: eachuser })}>
-                            <CloseRoundedIcon fontSize="small" />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                    </Stack>
-                  </Box>
-                ))}
-              </Stack>
+              <TableContainer>
+                <Table size="small" aria-label={t('Users who Own this Torrent')}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{t('User')}</TableCell>
+                      <TableCell align="right">{t('Actions')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {users.map((eachuser) => (
+                      <TableRow key={eachuser} hover>
+                        <TableCell>
+                          <Typography variant="body2" sx={{ fontWeight: 500, wordBreak: 'break-all', color: 'text.primary' }}>
+                            {eachuser}
+                          </Typography>
+                        </TableCell>
+                        <TableCell align="right">
+                          <Tooltip title={t('Remove user access')}>
+                            <Box component="span">
+                              <IconButton size="small" aria-label={t('Remove user access')} disabled={abandoning} onClick={() => setAbandonConfirm({ mode: 'admin', targetUser: eachuser })}>
+                                <CloseRoundedIcon fontSize="small" />
+                              </IconButton>
+                            </Box>
+                          </Tooltip>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
             </Section>
           ) : null}
 

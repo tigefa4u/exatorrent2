@@ -4,6 +4,7 @@ import DeleteRoundedIcon from '@mui/icons-material/DeleteRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import LockResetRoundedIcon from '@mui/icons-material/LockResetRounded';
 import {
+  Box,
   Button,
   Card,
   FormControl,
@@ -144,7 +145,7 @@ export default function Useredit({
               </IconButton>
             </Tooltip>
             <Tooltip title={t('Remove user')}>
-              <span>
+              <Box component="span">
                 <IconButton
                   size="small"
                   color="error"
@@ -154,7 +155,7 @@ export default function Useredit({
                 >
                   <DeleteRoundedIcon fontSize="small" />
                 </IconButton>
-              </span>
+              </Box>
             </Tooltip>
             <Tooltip title={t("View user's torrents")}>
               <IconButton

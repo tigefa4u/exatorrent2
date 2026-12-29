@@ -98,6 +98,10 @@ Some Requests namely `getalltorrents` , `gettorrents` , `gettorrentinfo`  are st
 ## Reference
 Please Read [wshandler](https://github.com/tigefa4u/exatorrent2/blob/main/internal/core/socket.go#L108) to get more details about API
 
+## Add commands
+
+Torrents can be added with `addmagnet` (`data1` is a magnet URI), `addinfohash` (`data1` is an infohash), `addtorrent` (`data1` is a base64-encoded `.torrent` file), or `addtorrenturl` (`data1` is an `http`/`https` URL pointing to a `.torrent` file, which the server fetches and validates). `addtorrenturl` fetches server-side with a 30-second timeout, a 5 MB body limit, bounded concurrency, and a guard that refuses loopback, private, link-local and other non-public addresses (also after redirects). All add commands accept `data2: "true"` to add the torrent without starting it.
+
 ## S3 commands
 
 S3 storage adds admin commands `gets3config`, `sets3config`, and `tests3` (send `aop: 1`), plus `gets3status`, `extracts3`, `archives3`, and `gets3archive`. Add commands accept `data3: "true"` to select remote piece storage for a new torrent. `sets3config` and `tests3` take a base64-encoded S3 JSON config in `data1`. See [S3-compatible storage](./s3-compatible.md#apiwebsocket-summary) for request/response details, security, and limitations.

@@ -12,7 +12,7 @@ import { Alert, Box, Button, Card, CardContent, Chip, Divider, FormControlLabel,
 import Page from '../components/Page';
 import { formatNumber, translateServerMessage, useTranslation } from '../i18n';
 import type { Translate } from '../i18n';
-import { adminmode, diskstats, dontstart, downloadslist, fileSize, isAdmin, machstats, progressPercent, pushToast, s3status, safeNumber, Send, setDontStartPreference, terrormsg } from '../partials/core';
+import { adminmode, diskstats, dontstart, downloadslist, fileSize, isAdmin, machstats, progressPercent, pushToast, RequestAndWait, s3status, safeNumber, Send, setDontStartPreference, terrormsg } from '../partials/core';
 import slocation from '../slocation';
 import { useStore } from '../useStore';
 
@@ -181,7 +181,37 @@ export default function Dashboard() {
     if (addMode === 'magnet') {
       const value = torrentInput.trim();
       if (!value) {
-        setAddError(t('Enter a magnet link or infohash.'));
+        setAddError(t('Enter a magnet link, infohash, or .torrent URL.'));
+        return;
+      }
+      if (/^https?:\/\//i.test(value)) {
+        setAdding(true);
+        try {
+          const resp = await RequestAndWait(
+            {
+              command: 'addtorrenturl',
+              data1: value,
+              data2: dontStartValue,
+              ...(s3Ready && remoteAdd ? { data3: 'true' } : {})
+            },
+            (msg) =>
+              msg.type === 'resp' &&
+              (msg.state === 'error' ||
+                (msg.state === 'success' && msg.message === 'torrent added from URL')),
+            40000
+          );
+          if (resp.state === 'success') {
+            setTorrentInput('');
+            setRemoteAdd(false);
+            scheduleStreamRefresh();
+          } else {
+            setAddError(t('Could not fetch the torrent URL.'));
+          }
+        } catch (err) {
+          setAddError(t('Could not fetch the torrent URL.'));
+        } finally {
+          setAdding(false);
+        }
         return;
       }
       Send({
@@ -257,7 +287,7 @@ export default function Dashboard() {
                 {t('Add a torrent')}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {t('Add a magnet link, infohash, or a .torrent file (maximum 5 MB).')}
+                {t('Add a magnet link, infohash, .torrent URL, or .torrent file (file maximum 5 MB).')}
               </Typography>
             </Box>
             <ToggleButtonGroup
@@ -274,7 +304,7 @@ export default function Dashboard() {
               }}>
               <ToggleButton value="magnet">
                 <LinkRoundedIcon fontSize="small" sx={{ mr: 1 }} />
-                {t('Magnet / Infohash')}
+                {t('Magnet / Infohash / URL')}
               </ToggleButton>
               <ToggleButton value="file">
                 <UploadFileRoundedIcon fontSize="small" sx={{ mr: 1 }} />
@@ -283,8 +313,8 @@ export default function Dashboard() {
             </ToggleButtonGroup>
             {addMode === 'magnet' ? (
               <TextField
-                label={t('Magnet link or infohash')}
-                placeholder={t('magnet:?xt=urn:btih:… or infohash')}
+                label={t('Magnet link, infohash, or .torrent URL')}
+                placeholder={t('magnet:?xt=urn:btih:…, infohash, or .torrent URL')}
                 value={torrentInput}
                 onChange={(event) => setTorrentInput(event.target.value)}
                 onKeyDown={(event) => {

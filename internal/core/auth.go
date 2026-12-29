@@ -174,7 +174,12 @@ func bauthHelper(w http.ResponseWriter, r *http.Request) (username string, usert
 		http.Error(w, "Too Many Requests", http.StatusTooManyRequests)
 		return "", -1, "", errAuthRateLimited
 	}
-	w.Header().Set("WWW-Authenticate", `Basic realm="Protected"`)
+	// Do not send a WWW-Authenticate challenge here: the web client has its
+	// own sign-in page and relies on the 401 status to redirect there. A Basic
+	// challenge would make browsers show their native credential dialog for
+	// ordinary API/socket requests that lack a session cookie. Explicit
+	// Authorization: Basic clients still work because r.BasicAuth() is read
+	// below without needing a challenge first.
 	username, password, ok = r.BasicAuth()
 	if !ok {
 		http.Error(w, "Not authorized", http.StatusUnauthorized)

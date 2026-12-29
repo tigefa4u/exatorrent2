@@ -25,6 +25,26 @@ var upgrader = websocket.Upgrader{
 }
 
 const (
+	maxConcurrentTorrentURLFetches = 4
+	maxUserTorrentURLBytes         = 5 << 20
+)
+
+var torrentURLFetchSlots = make(chan struct{}, maxConcurrentTorrentURLFetches)
+
+func acquireTorrentURLFetchSlot() bool {
+	select {
+	case torrentURLFetchSlots <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func releaseTorrentURLFetchSlot() {
+	<-torrentURLFetchSlots
+}
+
+const (
 	// Time allowed to write a message to the peer.
 	writeWait = 10 * time.Second
 
@@ -619,6 +639,36 @@ func wshandler(uc *UserConn, req *ConReq) {
 			go AddfromSpec(uc.Username, tspec, false, false, isRemoteAdd(req.Data3))
 		}
 		_ = uc.SendMsgU("resp", "success", tspec.InfoHash.HexString(), "torrent spec added")
+		return
+	case "addtorrenturl":
+		rawURL := strings.TrimSpace(req.Data1)
+		if verr := validateHTTPURL(rawURL); verr != nil {
+			_ = uc.SendMsg("resp", "error", "unable to add torrent from URL")
+			return
+		}
+		if !acquireTorrentURLFetchSlot() {
+			_ = uc.SendMsg("resp", "error", "too many concurrent torrent URL fetches")
+			return
+		}
+		dontstart := req.Data2 == "true"
+		remote := isRemoteAdd(req.Data3)
+		username := uc.Username
+		// Fetching the URL can take a while, so do it outside the command
+		// loop and reply once the torrent has been fetched and added.
+		go func() {
+			defer releaseTorrentURLFetchSlot()
+			tspec, terr := specfromURL(userURLHTTPClient, rawURL, maxUserTorrentURLBytes)
+			if terr != nil {
+				Warn.Printf("addtorrenturl: host %s: %v\n", urlHostForLog(rawURL), terr)
+				_ = uc.SendMsg("resp", "error", "unable to add torrent from URL")
+				return
+			}
+			if !AddfromSpec(username, tspec, dontstart, false, remote) {
+				_ = uc.SendMsg("resp", "error", "unable to add torrent from URL")
+				return
+			}
+			_ = uc.SendMsgU("resp", "success", tspec.InfoHash.HexString(), "torrent added from URL")
+		}()
 		return
 	case "addinfohash":
 		ih, terr := MetafromHex(req.Data1)

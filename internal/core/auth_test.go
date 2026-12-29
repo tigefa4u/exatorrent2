@@ -169,6 +169,45 @@ func TestAuthCheckRejectsBadJSONBody(t *testing.T) {
 	}
 }
 
+func TestAuthFailureDoesNotSendBasicChallenge(t *testing.T) {
+	setupAuthTestUser(t)
+
+	for _, tc := range []struct {
+		name    string
+		handler http.HandlerFunc
+		target  string
+	}{
+		{"auth check", AuthCheck, "http://example.com/api/auth"},
+		{"socket", SocketAPI, "http://example.com/api/socket"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := authRequest(t, http.MethodGet, tc.target, "")
+			tc.handler(rec, req)
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want 401", rec.Code)
+			}
+			if got := rec.Header().Get("WWW-Authenticate"); got != "" {
+				t.Fatalf("WWW-Authenticate = %q, want empty", got)
+			}
+		})
+	}
+}
+
+func TestAuthCheckAcceptsExplicitBasicAuth(t *testing.T) {
+	setupAuthTestUser(t)
+	rec := httptest.NewRecorder()
+	req := authRequest(t, http.MethodGet, "http://example.com/api/auth", "")
+	req.SetBasicAuth("aliceuser", "password123")
+	AuthCheck(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("AuthCheck = %d, want 200", rec.Code)
+	}
+	if rec.Header().Get("WWW-Authenticate") != "" {
+		t.Fatal("successful Basic auth still sent a challenge")
+	}
+}
+
 func TestAuthCheckReadsValidCookie(t *testing.T) {
 	udb := setupAuthTestUser(t)
 	if err := udb.SetToken("aliceuser", "cookie-session", time.Now().Add(time.Hour)); err != nil {
