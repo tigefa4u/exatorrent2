@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent, ReactNode } from 'react';
-import AttachFileRoundedIcon from '@mui/icons-material/AttachFileRounded';
+import type { FormEvent, ReactNode } from 'react';
 import ReplyRoundedIcon from '@mui/icons-material/ReplyRounded';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
-import { Alert, Avatar, Box, Button, Card, CardContent, CircularProgress, Divider, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, Card, CardContent, CircularProgress, Stack, Typography } from '@mui/material';
+import MarkdownContent from '../components/Markdown';
+import MarkdownEditor from '../components/MarkdownEditor';
 import Page from '../components/Page';
 import { formatDate, useTranslation } from '../i18n';
 import { nostrProfile, pushToast, SignNostrEvent } from '../partials/core';
@@ -43,11 +44,6 @@ function parentEventId(event: TimelineEvent): string {
   return firstTag(event, 'e');
 }
 
-function imageUrls(content: string): string[] {
-  const matches = content.match(/https?:\/\/[^\s]+?\.(?:png|jpe?g|gif|webp|avif)(?:\?[^\s]*)?/gi);
-  return matches ?? [];
-}
-
 function base64UrlEncode(value: string): string {
   const bytes = new TextEncoder().encode(value);
   let binary = '';
@@ -65,7 +61,6 @@ export default function Timeline() {
   const isNostrUser = /^[0-9a-f]{64}$/i.test(currentPubkey);
 
   const socketRef = useRef<WebSocket | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [notes, setNotes] = useState<Record<string, TimelineEvent>>({});
   const [loading, setLoading] = useState(true);
   const [relayError, setRelayError] = useState(false);
@@ -73,7 +68,6 @@ export default function Timeline() {
 
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
-  const [uploading, setUploading] = useState(false);
 
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
@@ -217,13 +211,10 @@ export default function Timeline() {
     }
   };
 
-  const uploadImage = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || uploading || !isNostrUser) {
-      return;
+  const uploadAttachment = async (file: File): Promise<string | undefined> => {
+    if (!isNostrUser) {
+      return undefined;
     }
-    setUploading(true);
     try {
       const now = Math.floor(Date.now() / 1000);
       const authEvent = await SignNostrEvent({
@@ -251,12 +242,12 @@ export default function Timeline() {
       if (typeof descriptor?.url !== 'string') {
         throw new Error(t('Could not upload image.'));
       }
-      setDraft((current) => (current ? `${current}\n${descriptor.url}` : descriptor.url));
       pushToast('success', t('Image uploaded to Blossom'));
+      const alt = file.name.replace(/[\[\]]/g, '').trim() || 'attachment';
+      return file.type.startsWith('image/') ? `![${alt}](${descriptor.url})` : `[${alt}](${descriptor.url})`;
     } catch (err) {
       pushToast('error', err instanceof Error ? err.message : t('Could not upload image.'));
-    } finally {
-      setUploading(false);
+      return undefined;
     }
   };
 
@@ -276,7 +267,6 @@ export default function Timeline() {
   };
 
   const renderNote = (note: TimelineEvent, depth = 0): ReactNode => {
-    const images = imageUrls(note.content);
     const replies = childrenByParent.get(note.id) ?? [];
     const replyOpen = replyTo === note.id;
     return (
@@ -296,10 +286,7 @@ export default function Timeline() {
                 </Typography>
               </Box>
             </Stack>
-            <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note.content}</Typography>
-            {images.map((url) => (
-              <Box key={url} component="img" src={url} alt="" loading="lazy" sx={{ maxWidth: '100%', maxHeight: 360, borderRadius: 1, objectFit: 'contain', alignSelf: 'flex-start' }} />
-            ))}
+            <MarkdownContent content={note.content} />
             {isNostrUser ? (
               <Stack direction="row" spacing={1}>
                 <Button
@@ -321,7 +308,7 @@ export default function Timeline() {
                   void publishReply(note);
                 }}
                 spacing={1}>
-                <TextField value={replyDraft} onChange={(event) => setReplyDraft(event.target.value)} placeholder={t('Write a reply…')} multiline minRows={2} size="small" fullWidth />
+                <MarkdownEditor value={replyDraft} onChange={setReplyDraft} placeholder={t('Write a reply…')} minRows={3} onUpload={uploadAttachment} />
                 <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
                   <Button size="small" onClick={() => setReplyTo(null)}>
                     {t('Cancel')}
@@ -350,15 +337,9 @@ export default function Timeline() {
       {isNostrUser ? (
         <Card variant="outlined">
           <Stack component="form" onSubmit={(event) => void publishNote(event)} spacing={1.5} sx={{ p: 2 }}>
-            <TextField value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={t('What’s happening?')} multiline minRows={3} fullWidth />
-            <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-              <Box>
-                <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={(event) => void uploadImage(event)} />
-                <Button type="button" variant="outlined" size="small" startIcon={uploading ? <CircularProgress size={16} color="inherit" /> : <AttachFileRoundedIcon />} disabled={uploading} onClick={() => fileInputRef.current?.click()}>
-                  {t('Image')}
-                </Button>
-              </Box>
-              <Button type="submit" variant="contained" disabled={posting || uploading || !draft.trim() || !connected} startIcon={posting ? <CircularProgress size={16} color="inherit" /> : <SendRoundedIcon />}>
+            <MarkdownEditor value={draft} onChange={setDraft} placeholder={t('What’s happening?')} minRows={6} onUpload={uploadAttachment} />
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
+              <Button type="submit" variant="contained" disabled={posting || !draft.trim() || !connected} startIcon={posting ? <CircularProgress size={16} color="inherit" /> : <SendRoundedIcon />}>
                 {t('Post note')}
               </Button>
             </Stack>

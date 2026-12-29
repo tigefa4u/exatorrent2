@@ -26,7 +26,9 @@
     "@mui/material": "9.6.0",
     "nostr-tools": "^2.27.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",
