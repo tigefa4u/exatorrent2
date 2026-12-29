@@ -3,7 +3,7 @@ import { Box, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/mate
 import { useTranslation } from '../i18n';
 
 const QUOTES = ['USD', 'EUR', 'GBP', 'JPY', 'SGD', 'MYR', 'AUD', 'CAD', 'CHF', 'CNY'];
-const FRANKFURTER_URL = `https://api.frankfurter.dev/v2/rates?base=IDR&quotes=${QUOTES.join(',')}`;
+const FRANKFURTER_URL = '/api/rates/idr';
 const IDR_MARKER = /(?:^|[^A-Za-z0-9_])\$IDR(?=$|[^A-Za-z0-9_])/i;
 
 export interface FrankfurterRate {

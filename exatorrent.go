@@ -23,6 +23,7 @@ func main() {
 	mux.HandleFunc("/api/nostr/auth", core.NostrAuth)
 	mux.HandleFunc("/api/nostr/profile", core.NostrProfileAPI)
 	mux.HandleFunc("/api/nostr/torrents", core.NostrTorrentsAPI)
+	mux.HandleFunc("/api/rates/idr", core.IDRRatesAPI)
 	mux.HandleFunc("/api/logout", core.Logout)
 	mux.HandleFunc("/relay", core.NostrRelay)
 	mux.HandleFunc("/blossom/", core.Blossom)

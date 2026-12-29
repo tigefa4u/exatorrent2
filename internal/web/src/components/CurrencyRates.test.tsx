@@ -35,7 +35,7 @@ describe('CurrencyRates', () => {
     );
 
     await waitFor(() => expect(screen.getByText(/1 USD =/)).toBeTruthy());
-    expect(fetchMock).toHaveBeenCalledWith('https://api.frankfurter.dev/v2/rates?base=IDR&quotes=USD,EUR,GBP,JPY,SGD,MYR,AUD,CAD,CHF,CNY');
+    expect(fetchMock).toHaveBeenCalledWith('/api/rates/idr');
     expect(screen.getByText('2026-12-29')).toBeTruthy();
     expect(screen.getByText(/1 EUR =/)).toBeTruthy();
     expect(screen.getByText(/1 SGD =/)).toBeTruthy();
