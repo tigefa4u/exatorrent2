@@ -20,6 +20,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/socket", core.SocketAPI)
 	mux.HandleFunc("/api/auth", core.AuthCheck)
+	mux.HandleFunc("/api/nostr/auth", core.NostrAuth)
 	mux.HandleFunc("/api/logout", core.Logout)
 	mux.HandleFunc("/api/stream/", core.StreamFile)
 	mux.HandleFunc("/api/torrent/", core.TorrentServe)

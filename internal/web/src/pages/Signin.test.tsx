@@ -4,15 +4,20 @@ import AppTheme from '../theme/AppTheme';
 import slocation from '../slocation';
 import Signin from './Signin';
 
-const { signInMock } = vi.hoisted(() => ({ signInMock: vi.fn() }));
+const { signInMock, signInWithNostrMock } = vi.hoisted(() => ({
+  signInMock: vi.fn(),
+  signInWithNostrMock: vi.fn()
+}));
 
 vi.mock('../partials/core', () => ({
-  SignIn: signInMock
+  SignIn: signInMock,
+  SignInWithNostr: signInWithNostrMock
 }));
 
 describe('Signin page', () => {
   beforeEach(() => {
     signInMock.mockReset();
+    signInWithNostrMock.mockReset();
     slocation.replace('/');
     sessionStorage.clear();
   });
@@ -43,9 +48,7 @@ describe('Signin page', () => {
 
     expect(await screen.findByText('Invalid username or password')).toBeTruthy();
     await waitFor(() => {
-      expect((screen.getByRole('button', { name: 'Sign in' }) as HTMLButtonElement).disabled).toBe(
-        false
-      );
+      expect((screen.getByRole('button', { name: 'Sign in' }) as HTMLButtonElement).disabled).toBe(false);
     });
   });
 
@@ -64,6 +67,23 @@ describe('Signin page', () => {
     await waitFor(() => {
       expect(signInMock).toHaveBeenCalledWith('adminuser', 'supersecret');
       expect(window.location.pathname).toBe('/torrents');
+    });
+    expect(sessionStorage.getItem('exa_redirect')).toBeNull();
+  });
+
+  it('signs in with Nostr and redirects to the preserved route', async () => {
+    signInWithNostrMock.mockResolvedValue(undefined);
+    sessionStorage.setItem('exa_redirect', '/stats');
+    render(
+      <AppTheme>
+        <Signin />
+      </AppTheme>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with Nostr' }));
+
+    await waitFor(() => {
+      expect(signInWithNostrMock).toHaveBeenCalled();
+      expect(window.location.pathname).toBe('/stats');
     });
     expect(sessionStorage.getItem('exa_redirect')).toBeNull();
   });

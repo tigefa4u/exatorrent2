@@ -1,23 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import KeyRoundedIcon from '@mui/icons-material/KeyRounded';
 import SwapVertRoundedIcon from '@mui/icons-material/SwapVertRounded';
 import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CircularProgress,
-  FormControl,
-  FormLabel,
-  IconButton,
-  InputAdornment,
-  Stack,
-  TextField,
-  Typography
-} from '@mui/material';
-import { SignIn } from '../partials/core';
+import { Alert, Box, Button, Card, CircularProgress, FormControl, FormLabel, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material';
+import { SignIn, SignInWithNostr } from '../partials/core';
 import { useTranslation } from '../i18n';
 import slocation from '../slocation';
 import LanguageIconDropdown from '../components/LanguageIconDropdown';
@@ -32,6 +20,25 @@ export default function Signin() {
   const [passwordError, setPasswordError] = useState('');
   const [authError, setAuthError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [nostrBusy, setNostrBusy] = useState(false);
+
+  const getRedirectTarget = () => {
+    try {
+      return sessionStorage.getItem('exa_redirect') || '/';
+    } catch (err) {
+      console.warn('Could not read redirect target', err);
+      return '/';
+    }
+  };
+
+  const completeSignIn = (target: string) => {
+    try {
+      sessionStorage.removeItem('exa_redirect');
+    } catch (err) {
+      console.warn('Could not clear redirect target', err);
+    }
+    slocation.goto(target);
+  };
 
   useEffect(() => {
     try {
@@ -83,24 +90,31 @@ export default function Signin() {
     }
     setBusy(true);
     try {
-      let target = '/';
-      try {
-        target = sessionStorage.getItem('exa_redirect') || '/';
-      } catch (err) {
-        console.warn('Could not read redirect target', err);
-      }
+      const target = getRedirectTarget();
       await SignIn(username, password);
       setPassword('');
-      try {
-        sessionStorage.removeItem('exa_redirect');
-      } catch (err) {
-        console.warn('Could not clear redirect target', err);
-      }
-      slocation.goto(target);
+      completeSignIn(target);
     } catch (err) {
       setAuthError(err instanceof Error ? t(err.message) : t('Error authenticating'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleNostrSignIn = async () => {
+    setAuthError('');
+    if (busy || nostrBusy) {
+      return;
+    }
+    setNostrBusy(true);
+    try {
+      const target = getRedirectTarget();
+      await SignInWithNostr();
+      completeSignIn(target);
+    } catch (err) {
+      setAuthError(err instanceof Error ? t(err.message) : t('Error authenticating'));
+    } finally {
+      setNostrBusy(false);
     }
   };
 
@@ -117,13 +131,8 @@ export default function Signin() {
         ...theme.applyStyles('dark', {
           backgroundImage: 'radial-gradient(at 50% 50%, hsla(210, 100%, 16%, 0.5), hsl(220, 30%, 5%))'
         })
-      })}
-    >
-      <Stack
-        direction="row"
-        spacing={0.5}
-        sx={{ position: 'fixed', top: '1rem', right: '1rem', zIndex: 1, alignItems: 'center' }}
-      >
+      })}>
+      <Stack direction="row" spacing={0.5} sx={{ position: 'fixed', top: '1rem', right: '1rem', zIndex: 1, alignItems: 'center' }}>
         <LanguageIconDropdown />
         <ColorModeIconDropdown aria-label={t('Change color mode')} />
       </Stack>
@@ -136,8 +145,7 @@ export default function Signin() {
           display: 'flex',
           flexDirection: 'column',
           gap: 2
-        }}
-      >
+        }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
           <Box
             sx={{
@@ -148,10 +156,8 @@ export default function Signin() {
               alignItems: 'center',
               justifyContent: 'center',
               color: 'primary.contrastText',
-              backgroundImage:
-                'linear-gradient(135deg, hsl(210, 98%, 60%) 0%, hsl(210, 100%, 35%) 100%)'
-            }}
-          >
+              backgroundImage: 'linear-gradient(135deg, hsl(210, 98%, 60%) 0%, hsl(210, 100%, 35%) 100%)'
+            }}>
             <SwapVertRoundedIcon fontSize="small" />
           </Box>
           <Typography variant="h5" component="div">
@@ -159,24 +165,13 @@ export default function Signin() {
           </Typography>
         </Stack>
         <Stack spacing={0.5}>
-          <Typography
-            component="h1"
-            variant="h4"
-            sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}
-          >
+          <Typography component="h1" variant="h4" sx={{ width: '100%', fontSize: 'clamp(2rem, 10vw, 2.15rem)' }}>
             {t('Sign in')}
           </Typography>
-          <Typography color="text.secondary">
-            {t('Sign in to your exatorrent account')}
-          </Typography>
+          <Typography color="text.secondary">{t('Sign in to your exatorrent account')}</Typography>
         </Stack>
         {authError ? <Alert severity="error">{authError}</Alert> : null}
-        <Box
-          component="form"
-          onSubmit={handleSubmit}
-          noValidate
-          sx={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 2 }}
-        >
+        <Box component="form" onSubmit={handleSubmit} noValidate sx={{ display: 'flex', flexDirection: 'column', width: '100%', gap: 2 }}>
           <FormControl>
             <FormLabel htmlFor="username">{t('Username')}</FormLabel>
             <TextField
@@ -226,17 +221,8 @@ export default function Signin() {
                 input: {
                   endAdornment: (
                     <InputAdornment position="end">
-                      <IconButton
-                        aria-label={showPassword ? t('Hide password') : t('Show password')}
-                        onClick={() => setShowPassword((value) => !value)}
-                        onMouseDown={(event) => event.preventDefault()}
-                        edge="end"
-                      >
-                        {showPassword ? (
-                          <VisibilityOffRoundedIcon />
-                        ) : (
-                          <VisibilityRoundedIcon />
-                        )}
+                      <IconButton aria-label={showPassword ? t('Hide password') : t('Show password')} onClick={() => setShowPassword((value) => !value)} onMouseDown={(event) => event.preventDefault()} edge="end">
+                        {showPassword ? <VisibilityOffRoundedIcon /> : <VisibilityRoundedIcon />}
                       </IconButton>
                     </InputAdornment>
                   )
@@ -244,16 +230,15 @@ export default function Signin() {
               }}
             />
           </FormControl>
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            fullWidth
-            disabled={busy}
-            startIcon={busy ? <CircularProgress size={18} color="inherit" /> : undefined}
-          >
+          <Button type="submit" variant="contained" size="large" fullWidth disabled={busy || nostrBusy} startIcon={busy ? <CircularProgress size={18} color="inherit" /> : undefined}>
             {busy ? t('Signing in…') : t('Sign in')}
           </Button>
+          <Button type="button" variant="outlined" size="large" fullWidth disabled={busy || nostrBusy} onClick={() => void handleNostrSignIn()} startIcon={nostrBusy ? <CircularProgress size={18} color="inherit" /> : <KeyRoundedIcon />}>
+            {nostrBusy ? t('Signing in…') : t('Sign in with Nostr')}
+          </Button>
+          <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center' }}>
+            {t('Uses your Nostr browser extension (NIP-07).')}
+          </Typography>
         </Box>
       </Card>
     </Box>

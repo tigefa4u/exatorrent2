@@ -552,27 +552,7 @@ export let Disconnect = () => {
   isDisConnected.set(true);
 };
 
-export let SignIn = async (username: string, password: string) => {
-  let res: Response;
-  try {
-    res = await fetch('/api/auth', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data1: username, data2: password })
-    });
-  } catch (err) {
-    throw new Error('Unable to reach server');
-  }
-  if (!res.ok) {
-    if (res.status === 429) {
-      throw new Error('Too many authentication attempts. Try again later.');
-    }
-    if (res.status === 400 || res.status === 401) {
-      throw new Error('Invalid username or password');
-    }
-    throw new Error('Error Authenticating');
-  }
+const finishSignIn = async (res: Response, username: string) => {
   let data: any;
   try {
     data = await res.json();
@@ -597,6 +577,116 @@ export let SignIn = async (username: string, password: string) => {
   clearReconnectTimer();
   disposeSocket();
   Connect();
+};
+
+export let SignIn = async (username: string, password: string) => {
+  let res: Response;
+  try {
+    res = await fetch('/api/auth', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data1: username, data2: password })
+    });
+  } catch (err) {
+    throw new Error('Unable to reach server');
+  }
+  if (!res.ok) {
+    if (res.status === 429) {
+      throw new Error('Too many authentication attempts. Try again later.');
+    }
+    if (res.status === 400 || res.status === 401) {
+      throw new Error('Invalid username or password');
+    }
+    throw new Error('Error Authenticating');
+  }
+  await finishSignIn(res, username);
+};
+
+type NostrProvider = {
+  getPublicKey: () => Promise<string>;
+  signEvent: (event: { pubkey: string; kind: number; created_at: number; tags: string[][]; content: string }) => Promise<unknown>;
+};
+
+export let SignInWithNostr = async () => {
+  const provider = (window as unknown as { nostr?: NostrProvider }).nostr;
+  if (!provider?.getPublicKey || !provider?.signEvent) {
+    throw new Error('Nostr extension not found');
+  }
+  let pubkey: string;
+  try {
+    pubkey = await provider.getPublicKey();
+  } catch (err) {
+    throw new Error('Could not read Nostr public key');
+  }
+  if (!pubkey) {
+    throw new Error('Could not read Nostr public key');
+  }
+  let challengeRes: Response;
+  try {
+    challengeRes = await fetch('/api/nostr/auth', {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+  } catch (err) {
+    throw new Error('Unable to reach server');
+  }
+  if (!challengeRes.ok) {
+    if (challengeRes.status === 429) {
+      throw new Error('Too many authentication attempts. Try again later.');
+    }
+    throw new Error('Error Authenticating');
+  }
+  let challengeData: any;
+  try {
+    challengeData = await challengeRes.json();
+  } catch (err) {
+    throw new Error('Invalid server response');
+  }
+  const challenge = challengeData?.challenge;
+  if (typeof challenge !== 'string' || !challenge) {
+    throw new Error('Invalid server response');
+  }
+  let signedEvent: unknown;
+  try {
+    signedEvent = await provider.signEvent({
+      pubkey,
+      kind: 22242,
+      created_at: Math.floor(Date.now() / 1000),
+      tags: [
+        ['relay', window.location.origin],
+        ['challenge', challenge]
+      ],
+      content: ''
+    });
+  } catch (err) {
+    throw new Error('Nostr signing was cancelled');
+  }
+  if (!signedEvent) {
+    throw new Error('Nostr signing failed');
+  }
+  let res: Response;
+  try {
+    res = await fetch('/api/nostr/auth', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(signedEvent)
+    });
+  } catch (err) {
+    throw new Error('Unable to reach server');
+  }
+  if (!res.ok) {
+    if (res.status === 429) {
+      throw new Error('Too many authentication attempts. Try again later.');
+    }
+    if (res.status === 400 || res.status === 401) {
+      throw new Error('Nostr authentication failed');
+    }
+    throw new Error('Error Authenticating');
+  }
+  await finishSignIn(res, pubkey);
 };
 
 export let SocketHandler = (event: MessageEvent) => {

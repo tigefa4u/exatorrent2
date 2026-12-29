@@ -1,24 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  apiFileUrl,
-  Connect,
-  Disconnect,
-  dontstart,
-  downloadslist,
-  encodePathSegments,
-  fileSize,
-  isAdmin,
-  isDisConnected,
-  progressPercent,
-  resplist,
-  safeNumber,
-  safeRatio,
-  Send,
-  setDontStartPreference,
-  SignIn,
-  SocketHandler,
-  toasts
-} from './core';
+import { apiFileUrl, Connect, Disconnect, dontstart, downloadslist, encodePathSegments, fileSize, isAdmin, isDisConnected, progressPercent, resplist, safeNumber, safeRatio, Send, setDontStartPreference, SignIn, SignInWithNostr, SocketHandler, toasts } from './core';
 import { get } from '../store';
 
 class FakeWebSocket {
@@ -48,7 +29,6 @@ class FakeWebSocket {
   close() {
     this.readyState = FakeWebSocket.CLOSED;
   }
-
 }
 
 describe('core helpers', () => {
@@ -68,12 +48,8 @@ describe('core helpers', () => {
 
   it('encodes file paths and preserves download tokens', () => {
     expect(encodePathSegments('/dir one/a b#c?.mp4')).toBe('dir%20one/a%20b%23c%3F.mp4');
-    expect(apiFileUrl('stream', 'ABCDEF', 'dir one/a b#c?.mp4', { token: 'tok123' })).toBe(
-      '/api/stream/ABCDEF/dir%20one/a%20b%23c%3F.mp4?token=tok123'
-    );
-    expect(apiFileUrl('torrent', 'ABCDEF', '', { dl: 'tar' })).toBe(
-      '/api/torrent/ABCDEF/?dl=tar'
-    );
+    expect(apiFileUrl('stream', 'ABCDEF', 'dir one/a b#c?.mp4', { token: 'tok123' })).toBe('/api/stream/ABCDEF/dir%20one/a%20b%23c%3F.mp4?token=tok123');
+    expect(apiFileUrl('torrent', 'ABCDEF', '', { dl: 'tar' })).toBe('/api/torrent/ABCDEF/?dl=tar');
   });
 
   it('persists the dontstart preference', () => {
@@ -126,16 +102,12 @@ describe('authentication flow', () => {
 
   it('reports rate limiting without treating it as a generic error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 429 })));
-    await expect(SignIn('adminuser', 'supersecret')).rejects.toThrow(
-      'Too many authentication attempts'
-    );
+    await expect(SignIn('adminuser', 'supersecret')).rejects.toThrow('Too many authentication attempts');
   });
 
   it('reports invalid credentials', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 400 })));
-    await expect(SignIn('adminuser', 'supersecret')).rejects.toThrow(
-      'Invalid username or password'
-    );
+    await expect(SignIn('adminuser', 'supersecret')).rejects.toThrow('Invalid username or password');
   });
 
   it('rejects disabled accounts and clears the issued session', async () => {
@@ -151,12 +123,76 @@ describe('authentication flow', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(SignIn('adminuser', 'supersecret')).rejects.toThrow('This account is disabled');
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/logout', expect.objectContaining({ method: 'POST', credentials: 'same-origin' }));
+    expect(localStorage.getItem('exausername')).toBeNull();
+  });
+
+  it('signs in with a NIP-42 AUTH event', async () => {
+    Disconnect();
+    isDisConnected.set(false);
+    const pubkey = 'c'.repeat(64);
+    const signEvent = vi.fn().mockImplementation(async (event) => ({
+      ...event,
+      id: 'a'.repeat(64),
+      sig: 'b'.repeat(128)
+    }));
+    Object.defineProperty(window, 'nostr', {
+      configurable: true,
+      value: {
+        getPublicKey: vi.fn().mockResolvedValue(pubkey),
+        signEvent
+      }
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ challenge: 'challenge-1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ usertype: 'admin' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await SignInWithNostr();
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/nostr/auth', expect.objectContaining({ method: 'GET', credentials: 'same-origin' }));
+    expect(signEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pubkey,
+        kind: 22242,
+        tags: [
+          ['relay', window.location.origin],
+          ['challenge', 'challenge-1']
+        ],
+        content: ''
+      })
+    );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      '/api/logout',
-      expect.objectContaining({ method: 'POST', credentials: 'same-origin' })
+      '/api/nostr/auth',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }
+      })
     );
-    expect(localStorage.getItem('exausername')).toBeNull();
+    expect(localStorage.getItem('exausername')).toBe(pubkey);
+    expect(localStorage.getItem('exausertype')).toBe('admin');
+    expect(get(isAdmin)).toBe(true);
+    delete (window as unknown as { nostr?: unknown }).nostr;
+    Disconnect();
+    isDisConnected.set(false);
+  });
+
+  it('reports when no Nostr extension is available', async () => {
+    delete (window as unknown as { nostr?: unknown }).nostr;
+    await expect(SignInWithNostr()).rejects.toThrow('Nostr extension not found');
   });
 });
 
