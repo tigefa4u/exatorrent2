@@ -44,7 +44,7 @@ jobs:
 
   build-macos:
     if: github.repository_owner == 'tigefa4u'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     permissions:
       contents: read
 
