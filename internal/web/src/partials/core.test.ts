@@ -1,6 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateSecretKey, getPublicKey as getNostrPublicKey, nip19 } from 'nostr-tools';
-import { apiFileUrl, Connect, Disconnect, dontstart, downloadslist, encodePathSegments, fileSize, isAdmin, isDisConnected, progressPercent, resplist, safeNumber, safeRatio, Send, setDontStartPreference, SignIn, SignInWithNostr, SignInWithNsec, SocketHandler, toasts } from './core';
+import {
+  apiFileUrl,
+  Connect,
+  Disconnect,
+  dontstart,
+  downloadslist,
+  encodePathSegments,
+  FetchNostrProfile,
+  fileSize,
+  isAdmin,
+  isDisConnected,
+  nostrProfile,
+  progressPercent,
+  resplist,
+  safeNumber,
+  safeRatio,
+  Send,
+  setDontStartPreference,
+  SignIn,
+  SignInWithNostr,
+  SignInWithNsec,
+  SocketHandler,
+  toasts
+} from './core';
 import { get } from '../store';
 
 class FakeWebSocket {
@@ -250,6 +273,25 @@ describe('authentication flow', () => {
 
   it('rejects invalid nsec keys', async () => {
     await expect(SignInWithNsec('not-an-nsec')).rejects.toThrow('Invalid nsec key');
+  });
+
+  it('fetches Nostr profile metadata for a pubkey account', async () => {
+    const pubkey = 'd'.repeat(64);
+    localStorage.setItem('exausername', pubkey);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ profile: { pubkey, name: 'alice', display_name: 'Alice' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const profile = await FetchNostrProfile();
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/nostr/profile', expect.objectContaining({ method: 'GET', credentials: 'same-origin' }));
+    expect(profile?.display_name).toBe('Alice');
+    expect(get(nostrProfile)?.name).toBe('alice');
+    localStorage.clear();
   });
 });
 

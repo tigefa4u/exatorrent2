@@ -80,6 +80,8 @@ to authenticate and receive the `UserType` of the User. The session is delivered
 
 The client signs a NIP-42 authentication event (`kind: 22242`) with the challenge and current origin as `relay` tags—using a NIP-07 extension or a locally entered `nsec` key that is never stored—and posts the signed event JSON to `POST /api/nostr/auth`. The server verifies the event id, Schnorr signature, timestamp, relay tag, and single-use challenge before issuing the same session cookie as password login. The Nostr pubkey must match the username of an existing account (the hex-encoded pubkey); create such a user from the Users page.
 
+`GET /api/nostr/profile` returns the authenticated Nostr account's latest NIP-01 `kind: 0` metadata event fetched from public relays, including `name`, `display_name`, `about`, `picture`, `banner`, `nip05`, `website`, `bot`, and `updated_at`. The server verifies the event signature and caches the result for 10 minutes; pass `?refresh=1` to bypass the cache.
+
 # WebSocket API
 
 exatorrent has WebSocket API which provides API to control exatorrent . Note that there is seperate HTTP API Endpoint to retrieve / stream Torrent Files for which websocket will not be used and is documented later.

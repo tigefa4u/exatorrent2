@@ -157,6 +157,19 @@ export interface DiskStats {
   usedPercent: number;
 }
 
+export interface NostrProfile {
+  pubkey: string;
+  name?: string;
+  display_name?: string;
+  about?: string;
+  picture?: string;
+  banner?: string;
+  nip05?: string;
+  website?: string;
+  bot?: boolean;
+  updated_at?: number;
+}
+
 export let socket: WebSocket | undefined;
 
 function readStoredPreference(key: string): string | null {
@@ -216,6 +229,7 @@ export const s3archive: Writable<Record<string, S3ArchiveStatus>> = writable({})
 export const torctime: Writable<{ addedat: string; startedat: string }> = writable({ addedat: '', startedat: '' });
 
 export const diskstats: Writable<DiskStats> = writable({} as DiskStats);
+export const nostrProfile: Writable<NostrProfile | null> = writable(null);
 
 export const nooftrackersintrackerdb: Writable<number> = writable(0);
 
@@ -376,6 +390,7 @@ function clearAuthState(clearPreferences: boolean) {
   }
   pendingSends = [];
   isAdmin.set(false);
+  nostrProfile.set(null);
   adminmode.set(false);
   isDisConnected.set(false);
   downloadToken.set('');
@@ -737,6 +752,35 @@ export let SignInWithNsec = async (nsec: string) => {
     secretKey.fill(0);
   }
   await submitNostrAuth(signedEvent, pubkey);
+};
+
+export let FetchNostrProfile = async (refresh = false) => {
+  const username = readStoredPreference('exausername') ?? '';
+  if (!/^[0-9a-f]{64}$/i.test(username)) {
+    nostrProfile.set(null);
+    return null;
+  }
+  try {
+    const res = await fetch(`/api/nostr/profile${refresh ? '?refresh=1' : ''}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const data = await res.json();
+    const profile = data?.profile;
+    if (profile && typeof profile === 'object') {
+      const normalized = profile as NostrProfile;
+      nostrProfile.set(normalized);
+      return normalized;
+    }
+  } catch (err) {
+    console.warn('Could not fetch Nostr profile', err);
+  }
+  nostrProfile.set(null);
+  return null;
 };
 
 export let SocketHandler = (event: MessageEvent) => {

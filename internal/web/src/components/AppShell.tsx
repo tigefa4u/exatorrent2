@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -20,7 +20,7 @@ import { AppBar, Avatar, Badge, Box, Breadcrumbs, ButtonBase, Container, Divider
 import type { SvgIconComponent } from '@mui/icons-material';
 import { useTranslation } from '../i18n';
 import type { Translate } from '../i18n';
-import { adminmode, isAdmin, resplist, SignOut, Disconnect, isDisConnected } from '../partials/core';
+import { adminmode, isAdmin, resplist, SignOut, Disconnect, isDisConnected, FetchNostrProfile, nostrProfile } from '../partials/core';
 import slocation from '../slocation';
 import { useStore } from '../useStore';
 import ColorModeIconDropdown from '../theme/ColorModeIconDropdown';
@@ -84,8 +84,12 @@ interface SidebarContentProps {
 
 function SidebarContent({ pathname, admin, adminMode, notificationCount, username, usertype, onNavigate }: SidebarContentProps) {
   const { t } = useTranslation();
+  const profile = useStore(nostrProfile);
   const [accountAnchor, setAccountAnchor] = useState<null | HTMLElement>(null);
   const accountOpen = Boolean(accountAnchor);
+  const displayName = profile?.display_name?.trim() || profile?.name?.trim() || username || t('user');
+  const avatarSrc = profile?.picture && /^https?:\/\//i.test(profile.picture) ? profile.picture : undefined;
+  const secondaryLabel = profile?.nip05 ? `${t(usertype)} · ${profile.nip05}` : t(usertype);
 
   const go = (path: string) => {
     slocation.goto(path);
@@ -220,13 +224,15 @@ function SidebarContent({ pathname, admin, adminMode, notificationCount, usernam
       <Divider />
       <Box sx={{ p: 1.5 }}>
         <Stack direction="row" spacing={1.25} sx={{ p: 1.25, alignItems: 'center', borderRadius: 2, bgcolor: 'action.hover' }}>
-          <Avatar sx={{ width: 36, height: 36, bgcolor: 'primary.main' }}>{username.slice(0, 1).toUpperCase()}</Avatar>
+          <Avatar src={avatarSrc} sx={{ width: 36, height: 36, bgcolor: 'primary.main' }}>
+            {displayName.slice(0, 1).toUpperCase()}
+          </Avatar>
           <Box sx={{ minWidth: 0, flexGrow: 1 }}>
             <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
-              {username || t('user')}
+              {displayName}
             </Typography>
             <Typography variant="caption" color="text.secondary" noWrap>
-              {t(usertype)}
+              {secondaryLabel}
             </Typography>
           </Box>
           <Tooltip title={t('Account options')}>
@@ -287,6 +293,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = location.pathname;
   const username = typeof window !== 'undefined' ? (localStorage.getItem('exausername') ?? '') : '';
   const usertype = typeof window !== 'undefined' ? (localStorage.getItem('exausertype') ?? 'user') : 'user';
+
+  useEffect(() => {
+    if (/^[0-9a-f]{64}$/i.test(username)) {
+      void FetchNostrProfile();
+    } else {
+      nostrProfile.set(null);
+    }
+  }, [username]);
 
   const navigate = (path: string) => {
     slocation.goto(path);

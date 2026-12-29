@@ -125,34 +125,41 @@ func verifyNostrAuthEvent(r *http.Request, event *nostrAuthEvent) (string, int, 
 	if !ok || !validNostrRelay(relay, r) || !nostrChallengeValid(challenge) {
 		return "", 0, errNostrAuth
 	}
-	eventID, err := hex.DecodeString(event.ID)
-	if err != nil || len(eventID) != sha256.Size {
-		return "", 0, errNostrAuth
-	}
-	computedID, err := computeNostrEventID(event)
-	if err != nil || !bytes.Equal(eventID, computedID[:]) {
-		return "", 0, errNostrAuth
-	}
-	pubkeyBytes, err := hex.DecodeString(event.Pubkey)
-	if err != nil || len(pubkeyBytes) != schnorr.PubKeyBytesLen {
-		return "", 0, errNostrAuth
-	}
-	pubkey, err := schnorr.ParsePubKey(pubkeyBytes)
-	if err != nil {
-		return "", 0, errNostrAuth
-	}
-	sigBytes, err := hex.DecodeString(event.Sig)
-	if err != nil || len(sigBytes) != schnorr.SignatureSize {
-		return "", 0, errNostrAuth
-	}
-	sig, err := schnorr.ParseSignature(sigBytes)
-	if err != nil || !sig.Verify(eventID, pubkey) {
-		return "", 0, errNostrAuth
+	if err := verifyNostrEventSignature(event); err != nil {
+		return "", 0, err
 	}
 	if !consumeNostrChallenge(challenge) {
 		return "", 0, errNostrAuth
 	}
 	return findNostrUser(event.Pubkey)
+}
+
+func verifyNostrEventSignature(event *nostrAuthEvent) error {
+	eventID, err := hex.DecodeString(event.ID)
+	if err != nil || len(eventID) != sha256.Size {
+		return errNostrAuth
+	}
+	computedID, err := computeNostrEventID(event)
+	if err != nil || !bytes.Equal(eventID, computedID[:]) {
+		return errNostrAuth
+	}
+	pubkeyBytes, err := hex.DecodeString(event.Pubkey)
+	if err != nil || len(pubkeyBytes) != schnorr.PubKeyBytesLen {
+		return errNostrAuth
+	}
+	pubkey, err := schnorr.ParsePubKey(pubkeyBytes)
+	if err != nil {
+		return errNostrAuth
+	}
+	sigBytes, err := hex.DecodeString(event.Sig)
+	if err != nil || len(sigBytes) != schnorr.SignatureSize {
+		return errNostrAuth
+	}
+	sig, err := schnorr.ParseSignature(sigBytes)
+	if err != nil || !sig.Verify(eventID, pubkey) {
+		return errNostrAuth
+	}
+	return nil
 }
 
 func computeNostrEventID(event *nostrAuthEvent) ([32]byte, error) {
