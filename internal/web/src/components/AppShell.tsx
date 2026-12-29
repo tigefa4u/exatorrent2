@@ -11,6 +11,7 @@ import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
 import NotificationsRoundedIcon from '@mui/icons-material/NotificationsRounded';
 import PeopleRoundedIcon from '@mui/icons-material/PeopleRounded';
+import PublicRoundedIcon from '@mui/icons-material/PublicRounded';
 import RssFeedRoundedIcon from '@mui/icons-material/RssFeedRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
@@ -38,6 +39,7 @@ const primaryNavigation: NavItem[] = [
   { label: 'Dashboard', path: '/', icon: DashboardRoundedIcon },
   { label: 'Torrents', path: '/torrents', icon: SwapVertRoundedIcon },
   { label: 'Search', path: '/search', icon: SearchRoundedIcon },
+  { label: 'Nostr Torrents', path: '/nostr', icon: PublicRoundedIcon },
   { label: 'RSS Feed', path: '/rss', icon: RssFeedRoundedIcon },
   { label: 'Notifications', path: '/notifications', icon: NotificationsRoundedIcon },
   { label: 'Settings', path: '/settings', icon: SettingsRoundedIcon }
@@ -55,6 +57,7 @@ function sectionLabel(pathname: string, t: Translate) {
   if (pathname === '/torrents') return t('Torrents');
   if (pathname.startsWith('/torrent/')) return t('Torrent details');
   if (pathname === '/search') return t('Search');
+  if (pathname === '/nostr') return t('Nostr Torrents');
   if (pathname === '/rss') return t('RSS Feed');
   if (pathname === '/notifications') return t('Notifications');
   if (pathname === '/settings') return t('Settings');

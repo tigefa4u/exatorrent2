@@ -6,6 +6,7 @@ import About from './pages/About';
 import Dashboard from './pages/Dashboard';
 import Disconnect from './pages/Disconnect';
 import File from './pages/File';
+import Nostr from './pages/Nostr';
 import Notifications from './pages/Notifications';
 import Rss from './pages/Rss';
 import Search from './pages/Search';
@@ -69,6 +70,8 @@ export default function App() {
       page = <Rss />;
     } else if (pathname === '/search') {
       page = <Search />;
+    } else if (pathname === '/nostr') {
+      page = <Nostr />;
     } else if (pathname === '/settings') {
       page = <Settings />;
     } else if (pathname === '/stats' && admin === true) {

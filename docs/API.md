@@ -82,6 +82,8 @@ The client signs a NIP-42 authentication event (`kind: 22242`) with the challeng
 
 `GET /api/nostr/profile` returns the authenticated Nostr account's latest NIP-01 `kind: 0` metadata event fetched from public relays, including `name`, `display_name`, `about`, `picture`, `banner`, `nip05`, `website`, `bot`, and `updated_at`. The server verifies the event signature and caches the result for 10 minutes; pass `?refresh=1` to bypass the cache.
 
+`GET /api/nostr/torrents?q=<query>&limit=<1-100>` searches public relays for NIP-35 `kind: 2003` torrent events. Results are de-duplicated by infohash and include `title`, `description`, `infoHash`, a constructed `magnetUrl`, files, trackers, categories, tags, `pubkey`, and `createdAt`.
+
 # WebSocket API
 
 exatorrent has WebSocket API which provides API to control exatorrent . Note that there is seperate HTTP API Endpoint to retrieve / stream Torrent Files for which websocket will not be used and is documented later.
