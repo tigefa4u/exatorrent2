@@ -1,4 +1,4 @@
-FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web
 
 WORKDIR /src/internal/web
 
@@ -9,7 +9,15 @@ COPY internal/web/ ./
 RUN npm run build
 
 
-FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
+
+ARG TARGETARCH
+
+RUN if [ "$TARGETARCH" = "arm64" ]; then \
+        apt-get update \
+        && apt-get -y --no-install-recommends install g++-aarch64-linux-gnu gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 WORKDIR /src
 
@@ -20,7 +28,12 @@ COPY . .
 COPY --from=web /src/internal/web/build ./internal/web/build
 
 RUN mkdir -p /exa/exadir \
-    && CGO_ENABLED=1 GOFLAGS=-mod=readonly \
+    && case "$TARGETARCH" in \
+        amd64) cc=gcc; cxx=g++ ;; \
+        arm64) cc=aarch64-linux-gnu-gcc; cxx=aarch64-linux-gnu-g++ ;; \
+        *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && CGO_ENABLED=1 GOARCH="$TARGETARCH" CC="$cc" CXX="$cxx" GOFLAGS=-mod=readonly \
        go build -trimpath -ldflags '-s -w -extldflags "-static"' \
        -o /exa/exatorrent .
 
