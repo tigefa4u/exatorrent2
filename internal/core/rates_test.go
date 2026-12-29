@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestFetchIDRRatesCachesAndSortsResponse(t *testing.T) {
+func TestFetchCurrencyRatesCachesAndSortsResponse(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
@@ -22,24 +22,24 @@ func TestFetchIDRRatesCachesAndSortsResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	originalURL := frankfurterRatesURL
+	originalURL := frankfurterRatesBaseURL
 	originalClient := frankfurterClient
-	frankfurterRatesURL = server.URL
+	frankfurterRatesBaseURL = server.URL
 	frankfurterClient = server.Client()
-	idrRatesMu.Lock()
-	idrRatesCache = nil
-	idrRatesFetchedAt = time.Time{}
-	idrRatesMu.Unlock()
+	ratesMu.Lock()
+	ratesCache = make(map[string][]FrankfurterRate)
+	ratesFetchedAt = make(map[string]time.Time)
+	ratesMu.Unlock()
 	defer func() {
-		frankfurterRatesURL = originalURL
+		frankfurterRatesBaseURL = originalURL
 		frankfurterClient = originalClient
-		idrRatesMu.Lock()
-		idrRatesCache = nil
-		idrRatesFetchedAt = time.Time{}
-		idrRatesMu.Unlock()
+		ratesMu.Lock()
+		ratesCache = make(map[string][]FrankfurterRate)
+		ratesFetchedAt = make(map[string]time.Time)
+		ratesMu.Unlock()
 	}()
 
-	first, err := fetchIDRRates(context.Background())
+	first, err := fetchCurrencyRates(context.Background(), "IDR")
 	if err != nil {
 		t.Fatalf("first fetch failed: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestFetchIDRRatesCachesAndSortsResponse(t *testing.T) {
 		t.Fatalf("unexpected quote order: %+v", first)
 	}
 
-	second, err := fetchIDRRates(context.Background())
+	second, err := fetchCurrencyRates(context.Background(), "IDR")
 	if err != nil {
 		t.Fatalf("second fetch failed: %v", err)
 	}
@@ -59,5 +59,9 @@ func TestFetchIDRRatesCachesAndSortsResponse(t *testing.T) {
 	}
 	if requests.Load() != 1 {
 		t.Fatalf("got %d upstream requests, want 1", requests.Load())
+	}
+
+	if _, err := fetchCurrencyRates(context.Background(), "XYZ"); err == nil {
+		t.Fatal("unsupported currency did not fail")
 	}
 }
