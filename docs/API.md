@@ -102,7 +102,7 @@ Upload, delete, and list requests require a BUD-11 `Authorization: Nostr <base64
 
 ## Timeline
 
-The `/timeline` page reads and publishes `kind: 1` notes directly on the local `/relay` WebSocket, supports replies using NIP-10 `e` and `p` tags, and uploads image attachments to `/blossom/upload`. Notes support GitHub Flavored Markdown with a Write/Preview editor, formatting toolbar, and paste/drop uploads. Notes containing `$IDR` display live IDR exchange rates from Frankfurter.
+The `/timeline` page reads and publishes `kind: 1` notes directly on the local `/relay` WebSocket, supports replies using NIP-10 `e` and `p` tags, and uploads image attachments to `/blossom/upload`. Notes support GitHub Flavored Markdown with a Write/Preview editor, formatting toolbar, and paste/drop uploads. Notes and replies containing `$IDR`, `$USD`, or another supported `$XXX` currency marker display live exchange rates from Frankfurter.
 
 # WebSocket API
 

@@ -81,7 +81,7 @@ export const idTranslations: Record<string, string> = {
   'Upload file': 'Unggah file',
   'Paste, drop, or click to add files': 'Tempel, lepas, atau klik untuk menambah file',
   'Uploading…': 'Mengunggah…',
-  'IDR exchange rates': 'Kurs IDR',
+  '{{base}} exchange rates': 'Kurs {{base}}',
   'Loading exchange rates…': 'Memuat kurs…',
   'Could not load exchange rates.': 'Gagal memuat kurs.',
   'Rates from Frankfurter': 'Kurs dari Frankfurter',

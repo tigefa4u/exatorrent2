@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Box, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 import { useTranslation } from '../i18n';
 
-const QUOTES = ['USD', 'EUR', 'GBP', 'JPY', 'SGD', 'MYR', 'AUD', 'CAD', 'CHF', 'CNY'];
-const FRANKFURTER_URL = '/api/rates/idr';
-const IDR_MARKER = /(?:^|[^A-Za-z0-9_])\$IDR(?=$|[^A-Za-z0-9_])/i;
+const SUPPORTED_CURRENCIES = ['IDR', 'USD', 'EUR', 'GBP', 'JPY', 'SGD', 'MYR', 'AUD', 'CAD', 'CHF', 'CNY'];
+const CURRENCY_MARKER = /(?:^|[^A-Za-z0-9_])\$([A-Za-z]{3})(?=$|[^A-Za-z0-9_])/g;
+const ratesPromises = new Map<string, Promise<FrankfurterRate[]>>();
 
 export interface FrankfurterRate {
   date: string;
@@ -13,15 +13,20 @@ export interface FrankfurterRate {
   rate: number;
 }
 
-export function hasIdrMarker(content: string): boolean {
-  return IDR_MARKER.test(content);
+export function findCurrencyMarker(content: string): string | null {
+  for (const match of content.matchAll(CURRENCY_MARKER)) {
+    const code = match[1].toUpperCase();
+    if (SUPPORTED_CURRENCIES.includes(code)) {
+      return code;
+    }
+  }
+  return null;
 }
 
-let ratesPromise: Promise<FrankfurterRate[]> | null = null;
-
-function loadRates(): Promise<FrankfurterRate[]> {
-  if (!ratesPromise) {
-    ratesPromise = fetch(FRANKFURTER_URL)
+function loadRates(base: string): Promise<FrankfurterRate[]> {
+  let promise = ratesPromises.get(base);
+  if (!promise) {
+    promise = fetch(`/api/rates?base=${encodeURIComponent(base)}`)
       .then(async (res) => {
         if (!res.ok) {
           throw new Error('Could not load exchange rates');
@@ -30,26 +35,28 @@ function loadRates(): Promise<FrankfurterRate[]> {
         if (!Array.isArray(data)) {
           throw new Error('Could not load exchange rates');
         }
-        const order = new Map(QUOTES.map((quote, index) => [quote, index]));
-        return (data as FrankfurterRate[]).filter((entry) => entry && typeof entry.quote === 'string' && typeof entry.rate === 'number' && Number.isFinite(entry.rate) && entry.rate > 0).sort((a, b) => (order.get(a.quote) ?? QUOTES.length) - (order.get(b.quote) ?? QUOTES.length));
+        return (data as FrankfurterRate[]).filter(
+          (entry) => entry && typeof entry.quote === 'string' && typeof entry.rate === 'number' && Number.isFinite(entry.rate) && entry.rate > 0
+        );
       })
       .catch((err) => {
-        ratesPromise = null;
+        ratesPromises.delete(base);
         throw err;
       });
+    ratesPromises.set(base, promise);
   }
-  return ratesPromise;
+  return promise;
 }
 
-function formatIdrPerUnit(quote: string, rate: number): string {
-  const perUnit = 1 / rate;
+function formatRate(base: string, quote: string, rate: number): string {
+  const perUnit = base === 'IDR' ? 1 / rate : rate;
   const formatted = new Intl.NumberFormat(undefined, {
     maximumFractionDigits: perUnit >= 100 ? 2 : 4
   }).format(perUnit);
-  return `1 ${quote} = ${formatted} IDR`;
+  return base === 'IDR' ? `1 ${quote} = ${formatted} IDR` : `1 ${base} = ${formatted} ${quote}`;
 }
 
-export default function CurrencyRates() {
+export default function CurrencyRates({ base }: { base: string }) {
   const { t } = useTranslation();
   const [rates, setRates] = useState<FrankfurterRate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,7 +64,9 @@ export default function CurrencyRates() {
 
   useEffect(() => {
     let cancelled = false;
-    loadRates()
+    setLoading(true);
+    setError(false);
+    loadRates(base)
       .then((data) => {
         if (cancelled) {
           return;
@@ -75,7 +84,7 @@ export default function CurrencyRates() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [base]);
 
   const date = rates[0]?.date;
 
@@ -84,7 +93,7 @@ export default function CurrencyRates() {
       <Stack spacing={1}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <Typography variant="caption" sx={{ fontWeight: 700 }}>
-            {t('IDR exchange rates')}
+            {t('{{base}} exchange rates', { base })}
           </Typography>
           {date ? (
             <Typography variant="caption" color="text.secondary">
@@ -106,7 +115,7 @@ export default function CurrencyRates() {
         ) : (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
             {rates.map((entry) => (
-              <Chip key={entry.quote} size="small" variant="outlined" label={formatIdrPerUnit(entry.quote, entry.rate)} />
+              <Chip key={entry.quote} size="small" variant="outlined" label={formatRate(base, entry.quote, entry.rate)} />
             ))}
           </Box>
         )}

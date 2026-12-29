@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -13,18 +14,18 @@ import (
 )
 
 const (
-	idrRatesTTL     = time.Hour
-	idrRatesMaxBody = 1 << 20
+	ratesCacheTTL = time.Hour
+	ratesMaxBody  = 1 << 20
 )
 
-var idrQuotes = []string{"USD", "EUR", "GBP", "JPY", "SGD", "MYR", "AUD", "CAD", "CHF", "CNY"}
+var supportedCurrencies = []string{"IDR", "USD", "EUR", "GBP", "JPY", "SGD", "MYR", "AUD", "CAD", "CHF", "CNY"}
 
 var (
-	frankfurterRatesURL = "https://api.frankfurter.dev/v2/rates?base=IDR&quotes=" + strings.Join(idrQuotes, ",")
-	frankfurterClient   = &http.Client{Timeout: 10 * time.Second}
-	idrRatesMu          sync.Mutex
-	idrRatesCache       []FrankfurterRate
-	idrRatesFetchedAt   time.Time
+	frankfurterRatesBaseURL = "https://api.frankfurter.dev/v2/rates"
+	frankfurterClient       = &http.Client{Timeout: 10 * time.Second}
+	ratesMu                 sync.Mutex
+	ratesCache              = make(map[string][]FrankfurterRate)
+	ratesFetchedAt          = make(map[string]time.Time)
 )
 
 type FrankfurterRate struct {
@@ -34,7 +35,7 @@ type FrankfurterRate struct {
 	Rate  float64 `json:"rate"`
 }
 
-func IDRRatesAPI(w http.ResponseWriter, r *http.Request) {
+func CurrencyRatesAPI(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
@@ -42,22 +43,65 @@ func IDRRatesAPI(w http.ResponseWriter, r *http.Request) {
 	if _, _, _, err := authHelper(w, r); err != nil {
 		return
 	}
-	rates, err := fetchIDRRates(r.Context())
+	base := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("base")))
+	if base == "" {
+		base = "IDR"
+	}
+	if _, ok := supportedCurrency(base); !ok {
+		writeJSONResponse(w, http.StatusBadRequest, map[string]string{"error": "Unsupported currency"})
+		return
+	}
+	rates, err := fetchCurrencyRates(r.Context(), base)
 	if err != nil {
-		Warn.Printf("Frankfurter IDR rates fetch failed: %v\n", err)
+		Warn.Printf("Frankfurter %s rates fetch failed: %v\n", base, err)
 		writeJSONResponse(w, http.StatusBadGateway, map[string]string{"error": "Could not load exchange rates"})
 		return
 	}
 	writeJSONResponse(w, http.StatusOK, rates)
 }
 
-func fetchIDRRates(ctx context.Context) ([]FrankfurterRate, error) {
-	idrRatesMu.Lock()
-	defer idrRatesMu.Unlock()
-	if len(idrRatesCache) > 0 && time.Since(idrRatesFetchedAt) < idrRatesTTL {
-		return idrRatesCache, nil
+func supportedCurrency(code string) ([]string, bool) {
+	for _, currency := range supportedCurrencies {
+		if currency == code {
+			return quotesForBase(code), true
+		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, frankfurterRatesURL, nil)
+	return nil, false
+}
+
+func quotesForBase(base string) []string {
+	quotes := make([]string, 0, len(supportedCurrencies)-1)
+	if base != "IDR" {
+		quotes = append(quotes, "IDR")
+	}
+	for _, code := range supportedCurrencies {
+		if code == base || code == "IDR" {
+			continue
+		}
+		quotes = append(quotes, code)
+	}
+	return quotes
+}
+
+func frankfurterRatesURL(base string) string {
+	query := url.Values{}
+	query.Set("base", base)
+	query.Set("quotes", strings.Join(quotesForBase(base), ","))
+	return frankfurterRatesBaseURL + "?" + query.Encode()
+}
+
+func fetchCurrencyRates(ctx context.Context, base string) ([]FrankfurterRate, error) {
+	base = strings.ToUpper(strings.TrimSpace(base))
+	quotes, ok := supportedCurrency(base)
+	if !ok {
+		return nil, errors.New("unsupported currency")
+	}
+	ratesMu.Lock()
+	defer ratesMu.Unlock()
+	if cached := ratesCache[base]; len(cached) > 0 && time.Since(ratesFetchedAt[base]) < ratesCacheTTL {
+		return cached, nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, frankfurterRatesURL(base), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -71,11 +115,11 @@ func fetchIDRRates(ctx context.Context) ([]FrankfurterRate, error) {
 		return nil, errors.New("frankfurter returned an unexpected status")
 	}
 	var raw []FrankfurterRate
-	if err := json.NewDecoder(io.LimitReader(res.Body, idrRatesMaxBody)).Decode(&raw); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, ratesMaxBody)).Decode(&raw); err != nil {
 		return nil, err
 	}
-	order := make(map[string]int, len(idrQuotes))
-	for i, quote := range idrQuotes {
+	order := make(map[string]int, len(quotes))
+	for i, quote := range quotes {
 		order[quote] = i
 	}
 	rates := make([]FrankfurterRate, 0, len(raw))
@@ -92,14 +136,14 @@ func fetchIDRRates(ctx context.Context) ([]FrankfurterRate, error) {
 		left, leftOK := order[rates[i].Quote]
 		right, rightOK := order[rates[j].Quote]
 		if !leftOK {
-			left = len(idrQuotes)
+			left = len(quotes)
 		}
 		if !rightOK {
-			right = len(idrQuotes)
+			right = len(quotes)
 		}
 		return left < right
 	})
-	idrRatesCache = rates
-	idrRatesFetchedAt = time.Now()
+	ratesCache[base] = rates
+	ratesFetchedAt[base] = time.Now()
 	return rates, nil
 }
