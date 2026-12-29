@@ -64,7 +64,7 @@ SCRIPTNAME=/etc/init.d/$NAME
 case "$1" in
   start)
     echo "Starting $DESC"
-    start-stop-daemon --start --background --oknodo --startas $DAEMON --chdir $DAEMON_PATH --chuid $USER --exec $DAEMON_PATH/$NAME -- 
+    start-stop-daemon --start --background --oknodo --startas $DAEMON --chdir $DAEMON_PATH --chuid $USER --exec $DAEMON_PATH/$NAME --
     ;;
   stop)
     echo "Stoping $DESC"
@@ -110,7 +110,7 @@ start() {
 stop() {
 	local rv=0
 	ebegin "Stopping exatorrent"
-	start-stop-daemon --stop --quiet --oknodo --retry=0/10/TERM/5/KILL/5 --exec /path/to/exatorrent/dir/exatorrent 
+	start-stop-daemon --stop --quiet --oknodo --retry=0/10/TERM/5/KILL/5 --exec /path/to/exatorrent/dir/exatorrent
 	eend $?
 }
 ```
@@ -128,23 +128,23 @@ server {
     listen [::]:443 ssl http2;
     ssl_certificate /path/to/tls/tls.crt;
     ssl_certificate_key /path/to/tls/tls.key;
-    
+
     server_name the.domain.tld;
-    
+
     location / {
-        proxy_pass http://localhost:5000; 
+        proxy_pass http://localhost:5000;
         # proxy_pass http://unix:/path/to/exatorrent/unixsocket;
     }
 
     location /api/socket {
         proxy_pass http://localhost:5000/api/socket;
-        # proxy_pass http://unix:/path/to/exatorrent/unixsocket:/api/socket; 
+        # proxy_pass http://unix:/path/to/exatorrent/unixsocket:/api/socket;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "Upgrade";
         proxy_set_header Host $host;
     }
-    
+
 }
 ```
 

@@ -1,4 +1,4 @@
-<h1 align="center">exatorrent</h1> 
+<h1 align="center">exatorrent</h1>
 <p align="center">self-hostable torrent client</p>
 
 <hr>
@@ -7,11 +7,11 @@
 
 
 ## Introduction
-* exatorrent is Elegant [BitTorrent](https://www.bittorrent.org/) Client written in [Go](https://go.dev/). 
+* exatorrent is Elegant [BitTorrent](https://www.bittorrent.org/) Client written in [Go](https://go.dev/).
 * It is Simple, easy to use, yet feature rich.
-* It can be run locally or be hosted in Remote Server with good resources. 
+* It can be run locally or be hosted in Remote Server with good resources.
 * It is a single binary with minimal external dependencies (Linux release targets are statically linked).
-* It is lightweight and light on resources. 
+* It is lightweight and light on resources.
 * It comes with a Beautiful Responsive Web Client built with React, TypeScript, and Material UI.
 * Thanks to documented [WebSocket](https://datatracker.ietf.org/doc/html/rfc6455) [API](docs/API.md) of exatorrent , custom client can be created.
 * It supports Single User Mode and Multi User Mode.
@@ -21,8 +21,8 @@
 <hr>
 
 ## Installation
-* **Releases:** 
-  
+* **Releases:**
+
   * exatorrent built executables are provided for Linux([amd64](https://github.com/tigefa4u/exatorrent2/releases/latest/download/exatorrent-linux-amd64), [arm64](https://github.com/tigefa4u/exatorrent2/releases/latest/download/exatorrent-linux-arm64),[x86-32bit](https://github.com/tigefa4u/exatorrent2/releases/latest/download/exatorrent-linux-x86)), MacOS([Intel](https://github.com/tigefa4u/exatorrent2/releases/latest/download/exatorrent-darwin-amd64) and [Apple Silicon](https://github.com/tigefa4u/exatorrent2/releases/latest/download/exatorrent-darwin-arm64)) and Windows([amd64](https://github.com/tigefa4u/exatorrent2/releases/latest/download/exatorrent-win-amd64.exe)).
   * You can download binary for your OS from [Releases](https://github.com/tigefa4u/exatorrent2/releases/latest) . Mark it as executable and run it . Refer [Usage](docs/usage.md) .
   ```bash
@@ -61,11 +61,11 @@ checks, or `mise run web-watch` while iterating on the React/MUI client. See
 and mise override/lockfile workflow.
 
 ## Features
-* Single Executable File with No Dependencies 
+* Single Executable File with No Dependencies
 * Small in Size
 * Cross Platform
-* Download (or Build ) Single Executable Binary and run . That's it 
-* Open and Stream Torrents in your Browser 
+* Download (or Build ) Single Executable Binary and run . That's it
+* Open and Stream Torrents in your Browser
 * Add Torrents by Magnet or by Infohash or Torrent File
 * Browse nyaa.si uploader RSS feeds from the `/rss` page (defaults to `Judas`, editable per browser), add releases with one click, and keep feeds cached locally for offline resilience
 * Optional Jackett search from the `/search` page (set the Jackett URL and API key as an administrator)
@@ -80,7 +80,7 @@ and mise override/lockfile workflow.
 * English and Indonesian UI with a language selector beside the light/dark mode toggle
 * Apply [Blocklist](docs/usage.md#blocklist) (Optional)
 * [Configurable](docs/config.md) via Config File but works fine with Zero Configuration
-* Share Files by Unlocking Torrent or Lock Torrent (protect by Auth)  to prevent External Access 
+* Share Files by Unlocking Torrent or Lock Torrent (protect by Auth)  to prevent External Access
 * Retrieve or Stream Files via HTTP
 * Multi-Users with Authentication
 * Auto Add Trackers to Torrent from TrackerList URL
