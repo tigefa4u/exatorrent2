@@ -84,6 +84,22 @@ The client signs a NIP-42 authentication event (`kind: 22242`) with the challeng
 
 `GET /api/nostr/torrents?q=<query>&limit=<1-100>` searches public relays for NIP-35 `kind: 2003` torrent events. Results are de-duplicated by infohash and include `title`, `description`, `infoHash`, a constructed `magnetUrl`, files, trackers, categories, tags, `pubkey`, and `createdAt`.
 
+## Local Nostr relay
+
+`/relay` is a local NIP-01 WebSocket relay. It supports `EVENT`, `REQ`, `CLOSE`, `OK`, `EOSE`, and `NOTICE`, verifies event signatures, stores events in `<exatorrent-directory>/data/nostr-relay.json`, and supports NIP-01 filters plus `search`. `GET /relay` returns NIP-11 relay information.
+
+## Local Blossom server
+
+`/blossom` is a local Blossom server implementing BUD-01 retrieval and BUD-02 uploads:
+
+- `PUT /blossom/upload` uploads a blob and returns a Blossom descriptor.
+- `GET`/`HEAD /blossom/<sha256>[.ext]` retrieve a blob and support range requests.
+- `DELETE /blossom/<sha256>` deletes an owned blob.
+- `GET /blossom/list/<pubkey>` lists blobs uploaded by that pubkey.
+- `OPTIONS` requests advertise supported methods for Blossom feature discovery.
+
+Upload, delete, and list requests require a BUD-11 `Authorization: Nostr <base64url-event>` token signed with a `kind: 24242` event.
+
 # WebSocket API
 
 exatorrent has WebSocket API which provides API to control exatorrent . Note that there is seperate HTTP API Endpoint to retrieve / stream Torrent Files for which websocket will not be used and is documented later.
