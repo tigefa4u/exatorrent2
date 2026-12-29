@@ -67,6 +67,8 @@ and mise override/lockfile workflow.
 * Download (or Build ) Single Executable Binary and run . That's it 
 * Open and Stream Torrents in your Browser 
 * Add Torrents by Magnet or by Infohash or Torrent File
+* Browse nyaa.si uploader RSS feeds from the `/rss` page (defaults to `Judas`, editable per browser), add releases with one click, and keep feeds cached locally for offline resilience
+* Optional Jackett search from the `/search` page (set the Jackett URL and API key as an administrator)
 * Individual File Control (Start, Stop or Delete )
 * Stop , Remove or Delete Torrent
 * Persistent between Sessions

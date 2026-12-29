@@ -7,6 +7,8 @@ import Dashboard from './pages/Dashboard';
 import Disconnect from './pages/Disconnect';
 import File from './pages/File';
 import Notifications from './pages/Notifications';
+import Rss from './pages/Rss';
+import Search from './pages/Search';
 import Settings from './pages/Settings';
 import Signin from './pages/Signin';
 import Stats from './pages/Stats';
@@ -63,6 +65,10 @@ export default function App() {
       page = <Notifications />;
     } else if (pathname === '/torrents') {
       page = <Torrents />;
+    } else if (pathname === '/rss') {
+      page = <Rss />;
+    } else if (pathname === '/search') {
+      page = <Search />;
     } else if (pathname === '/settings') {
       page = <Settings />;
     } else if (pathname === '/stats' && admin === true) {

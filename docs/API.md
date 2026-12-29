@@ -37,6 +37,17 @@ The response has `type: "downloadtoken"` and a `data` token. That token is valid
 
 `POST /api/logout` invalidates the current session, closes its WebSocket connection, and clears the cookie.
 
+`GET /api/rss` returns a Nyaa RSS feed (`https://nyaa.si/?page=rss&u=<user>`). It requires authentication and returns JSON with `user`, `source`, `feedTitle`, `fetchedAt`, and `items`. The optional `user` query parameter selects the uploader to follow and defaults to `Judas`; usernames are limited to letters, numbers, underscores, hyphens, and dots. Each item includes `title`, `pageUrl`, `torrentUrl`, `magnetUrl`, `infoHash`, `category`, `size`, `publishedAt`, `seeders`, `leechers`, `downloads`, `trusted`, and `remake`. Links are restricted to `https://nyaa.si/`; `magnetUrl` is built from the feed's infohash and used with `addmagnet`, falling back to `torrentUrl` with `addtorrenturl`. The first request per uploader in each server run fetches the feed and saves it to `<exatorrent-directory>/cache/nyaa-rss-<user>.json`; later requests reuse that saved feed. If nyaa.si is unreachable, the last saved feed is returned with `stale: true`. Pass `?refresh=1` (the Web Client's Refresh button) to force a live fetch.
+
+## Jackett search
+
+Jackett integration is optional and disabled until an administrator configures a server URL and API key.
+
+- `GET /api/jackett/config` returns `{ configured, url, hasApiKey }` for authenticated users. The API key is never returned.
+- `POST /api/jackett/config` (admin only) saves `{ url, apiKey }` to `<exatorrent-directory>/config/jackett.json` with mode `0600`; send `{ "clear": true }` to remove it.
+- `GET /api/jackett/search?q=<query>&limit=<1-100>&offset=<n>` queries Jackett's Torznab endpoint for all indexers and returns normalized results with `title`, `detailsUrl`, `downloadUrl`, `magnetUrl`, `infoHash`, `indexer`, `category`, `size`, `seeders`, `peers`, and `publishDate`. API keys are stripped from all URLs returned to the client.
+- `GET /api/jackett/download?link=<url>` proxies a Jackett download link on the configured server so the Web Client can add results that do not provide a magnet link.
+
 
 exatorrent's WebSocket API endpoint `/api/socket` is protected by Authentication and only Authenticated User(Normal User or Admin User) can connect to WebSocket API. Note that Disabled User cannot connect to WebSocket API. Also, Only ONE WebSocket connection is allowed per User(existing WebSocket connection of User gets disconnected on new WebSocket connection of User)
 

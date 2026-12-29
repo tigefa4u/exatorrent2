@@ -23,6 +23,10 @@ func main() {
 	mux.HandleFunc("/api/logout", core.Logout)
 	mux.HandleFunc("/api/stream/", core.StreamFile)
 	mux.HandleFunc("/api/torrent/", core.TorrentServe)
+	mux.HandleFunc("/api/rss", core.NyaaRSS)
+	mux.HandleFunc("/api/jackett/config", core.JackettConfig)
+	mux.HandleFunc("/api/jackett/search", core.JackettSearch)
+	mux.HandleFunc("/api/jackett/download", core.JackettDownload)
 	mux.Handle("/", web.FrontEndHandler)
 
 	srv := &http.Server{
