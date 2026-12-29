@@ -12,6 +12,7 @@ import Rss from './pages/Rss';
 import Search from './pages/Search';
 import Settings from './pages/Settings';
 import Signin from './pages/Signin';
+import Timeline from './pages/Timeline';
 import Stats from './pages/Stats';
 import Torrent from './pages/Torrent';
 import Torrents from './pages/Torrents';
@@ -72,6 +73,8 @@ export default function App() {
       page = <Search />;
     } else if (pathname === '/nostr') {
       page = <Nostr />;
+    } else if (pathname === '/timeline') {
+      page = <Timeline />;
     } else if (pathname === '/settings') {
       page = <Settings />;
     } else if (pathname === '/stats' && admin === true) {

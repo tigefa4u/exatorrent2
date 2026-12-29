@@ -100,6 +100,10 @@ The client signs a NIP-42 authentication event (`kind: 22242`) with the challeng
 
 Upload, delete, and list requests require a BUD-11 `Authorization: Nostr <base64url-event>` token signed with a `kind: 24242` event.
 
+## Timeline
+
+The `/timeline` page reads and publishes `kind: 1` notes directly on the local `/relay` WebSocket, supports replies using NIP-10 `e` and `p` tags, and uploads image attachments to `/blossom/upload`.
+
 # WebSocket API
 
 exatorrent has WebSocket API which provides API to control exatorrent . Note that there is seperate HTTP API Endpoint to retrieve / stream Torrent Files for which websocket will not be used and is documented later.

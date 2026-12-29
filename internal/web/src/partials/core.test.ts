@@ -21,6 +21,7 @@ import {
   SignIn,
   SignInWithNostr,
   SignInWithNsec,
+  SignNostrEvent,
   SocketHandler,
   toasts
 } from './core';
@@ -273,6 +274,46 @@ describe('authentication flow', () => {
 
   it('rejects invalid nsec keys', async () => {
     await expect(SignInWithNsec('not-an-nsec')).rejects.toThrow('Invalid nsec key');
+  });
+
+  it('signs later events with the in-memory nsec key', async () => {
+    Disconnect();
+    isDisConnected.set(false);
+    localStorage.clear();
+    const secretKey = generateSecretKey();
+    const nsec = nip19.nsecEncode(secretKey);
+    const pubkey = getNostrPublicKey(secretKey);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ challenge: 'challenge-memory' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ usertype: 'user' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    await SignInWithNsec(nsec);
+
+    const event = (await SignNostrEvent({
+      kind: 1,
+      created_at: 1700000000,
+      tags: [],
+      content: 'hello timeline'
+    })) as { pubkey: string; kind: number; content: string; id: string; sig: string };
+
+    expect(event.pubkey).toBe(pubkey);
+    expect(event.kind).toBe(1);
+    expect(event.content).toBe('hello timeline');
+    expect(event.id).toHaveLength(64);
+    expect(event.sig).toHaveLength(128);
+    Disconnect();
+    isDisConnected.set(false);
   });
 
   it('fetches Nostr profile metadata for a pubkey account', async () => {

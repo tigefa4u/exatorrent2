@@ -230,6 +230,14 @@ export const torctime: Writable<{ addedat: string; startedat: string }> = writab
 
 export const diskstats: Writable<DiskStats> = writable({} as DiskStats);
 export const nostrProfile: Writable<NostrProfile | null> = writable(null);
+let nostrSecretKey: Uint8Array | null = null;
+
+function clearNostrSecretKey() {
+  if (nostrSecretKey) {
+    nostrSecretKey.fill(0);
+    nostrSecretKey = null;
+  }
+}
 
 export const nooftrackersintrackerdb: Writable<number> = writable(0);
 
@@ -391,6 +399,7 @@ function clearAuthState(clearPreferences: boolean) {
   pendingSends = [];
   isAdmin.set(false);
   nostrProfile.set(null);
+  clearNostrSecretKey();
   adminmode.set(false);
   isDisConnected.set(false);
   downloadToken.set('');
@@ -569,6 +578,7 @@ export let Disconnect = () => {
 };
 
 const finishSignIn = async (res: Response, username: string) => {
+  clearNostrSecretKey();
   let data: any;
   try {
     data = await res.json();
@@ -747,11 +757,46 @@ export let SignInWithNsec = async (nsec: string) => {
       secretKey
     );
   } catch (err) {
-    throw new Error('Nostr signing failed');
-  } finally {
     secretKey.fill(0);
+    throw new Error('Nostr signing failed');
   }
-  await submitNostrAuth(signedEvent, pubkey);
+  try {
+    await submitNostrAuth(signedEvent, pubkey);
+  } catch (err) {
+    secretKey.fill(0);
+    throw err;
+  }
+  clearNostrSecretKey();
+  nostrSecretKey = secretKey;
+};
+
+export interface NostrEventTemplate {
+  kind: number;
+  created_at: number;
+  tags: string[][];
+  content: string;
+}
+
+export let SignNostrEvent = async (template: NostrEventTemplate) => {
+  const loggedInPubkey = readStoredPreference('exausername') ?? '';
+  if (!/^[0-9a-f]{64}$/i.test(loggedInPubkey)) {
+    throw new Error('Nostr signer unavailable');
+  }
+  const provider = (window as unknown as { nostr?: NostrProvider }).nostr;
+  if (provider?.getPublicKey && provider?.signEvent) {
+    try {
+      const pubkey = await provider.getPublicKey();
+      if (pubkey.toLowerCase() === loggedInPubkey.toLowerCase()) {
+        return await provider.signEvent({ ...template, pubkey });
+      }
+    } catch (err) {
+      console.warn('Could not use the Nostr extension signer', err);
+    }
+  }
+  if (nostrSecretKey && getPublicKey(nostrSecretKey).toLowerCase() === loggedInPubkey.toLowerCase()) {
+    return finalizeEvent(template, nostrSecretKey);
+  }
+  throw new Error('Nostr signer unavailable');
 };
 
 export let FetchNostrProfile = async (refresh = false) => {
